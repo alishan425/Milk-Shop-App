@@ -1,0 +1,281 @@
+import { useState, useEffect } from 'react';
+import { motion, AnimatePresence } from 'framer-motion';
+import CustomerForm from '../components/CustomerForm/CustomerForm';
+import CustomerTable from '../components/CustomerTable/CustomerTable';
+
+export default function Customers() {
+  // State management
+  const [customers, setCustomers] = useState([]);
+  const [filteredCustomers, setFilteredCustomers] = useState([]);
+  const [editingCustomer, setEditingCustomer] = useState(null);
+  const [isFormOpen, setIsFormOpen] = useState(false);
+  const [isLoading, setIsLoading] = useState(false);
+  const [error, setError] = useState(null);
+  
+  // Filter states
+  const [searchTerm, setSearchTerm] = useState('');
+  const [blockFilter, setBlockFilter] = useState('All');
+  const [milkTypeFilter, setMilkTypeFilter] = useState('All');
+
+  // Add event listener for refresh
+  useEffect(() => {
+    const handleRefresh = () => {
+      fetchCustomers();
+    };
+    
+    window.addEventListener('refreshCustomers', handleRefresh);
+    return () => window.removeEventListener('refreshCustomers', handleRefresh);
+  }, []);
+
+  // Fetch customers from API
+  useEffect(() => {
+    fetchCustomers();
+  }, []);
+
+  // Apply filters whenever dependencies change
+  useEffect(() => {
+    filterCustomers();
+  }, [customers, searchTerm, blockFilter, milkTypeFilter]);
+
+  const fetchCustomers = async () => {
+    setIsLoading(true);
+    try {
+      const response = await fetch('/api/customers');
+      if (!response.ok) throw new Error('Failed to fetch customers');
+      const data = await response.json();
+      setCustomers(Array.isArray(data) ? data : []);
+      setError(null);
+    } catch (error) {
+      console.error('Error fetching customers:', error);
+      setCustomers([]);
+      setError(error.message);
+    } finally {
+      setIsLoading(false);
+    }
+  };
+
+  const filterCustomers = () => {
+    if (!customers || customers.length === 0) {
+      setFilteredCustomers([]);
+      return;
+    }
+
+    let results = [...customers];
+
+    // Case-insensitive search
+    if (searchTerm) {
+      const term = searchTerm.toLowerCase();
+      results = results.filter(c => 
+        c.name?.toLowerCase().includes(term) || 
+        c.contact?.includes(searchTerm)
+      );
+    }
+    
+    // Block filter
+    if (blockFilter !== 'All') {
+      results = results.filter(c => 
+        c.block?.toLowerCase() === blockFilter.toLowerCase()
+      );
+    }
+    
+    // Milk type filter
+    if (milkTypeFilter !== 'All') {
+      results = results.filter(c => 
+        c.milkType?.toLowerCase() === milkTypeFilter.toLowerCase()
+      );
+    }
+
+    setFilteredCustomers(results);
+  };
+
+  const handleSubmit = async (customerData) => {
+    setIsLoading(true);
+    try {
+      const method = editingCustomer ? 'PUT' : 'POST';
+      const url = '/api/customers';
+
+      const response = await fetch(url, {
+        method,
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify(customerData)
+      });
+
+      if (!response.ok) throw new Error('Failed to save customer');
+      
+      const event = new Event('refreshCustomers');
+      window.dispatchEvent(event);
+      
+      setIsFormOpen(false);
+      setError(null);
+    } catch (error) {
+      console.error('Error saving customer:', error);
+      setError(error.message);
+    } finally {
+      setIsLoading(false);
+    }
+  };
+
+  const handleDelete = async (id) => {
+    setIsLoading(true);
+    try {
+      const response = await fetch(`/api/customers?id=${id}`, {
+        method: 'DELETE'
+      });
+      
+      if (!response.ok) throw new Error('Failed to delete customer');
+      
+      const event = new Event('refreshCustomers');
+      window.dispatchEvent(event);
+      
+      setError(null);
+    } catch (error) {
+      console.error('Error deleting customer:', error);
+      setError(error.message);
+    } finally {
+      setIsLoading(false);
+    }
+  };
+
+  // Calculate statistics
+  const totalCustomers = customers.length;
+  const filteredCount = filteredCustomers.length;
+  const popularMilkType = customers.length > 0 
+    ? Object.entries(
+        customers.reduce((acc, { milkType }) => {
+          acc[milkType] = (acc[milkType] || 0) + 1;
+          return acc;
+        }, {})
+      ).sort((a, b) => b[1] - a[1])[0][0]
+    : 'N/A';
+
+  return (
+    <div className="customer-page">
+      <motion.h1 
+        initial={{ opacity: 0, y: -20 }}
+        animate={{ opacity: 1, y: 0 }}
+        transition={{ duration: 0.5 }}
+        className="page-title"
+      >
+        Customers Information
+      </motion.h1>
+
+      {error && (
+        <motion.div 
+          initial={{ opacity: 0 }}
+          animate={{ opacity: 1 }}
+          className="error-message"
+        >
+          {error}
+        </motion.div>
+      )}
+
+      {/* Search and Filter Section */}
+      <div className="filters-section">
+        <input
+          type="text"
+          placeholder="Search by name or contact..."
+          value={searchTerm}
+          onChange={(e) => setSearchTerm(e.target.value)}
+          className="search-bar"
+          disabled={isLoading}
+        />
+        
+        <select 
+          value={blockFilter} 
+          onChange={(e) => setBlockFilter(e.target.value)}
+          className="filter-select"
+          disabled={isLoading}
+        >
+          <option value="All">All Blocks</option>
+          <option value="Iqbal Town">Iqbal Town</option>
+          <option value="Raza Block">Raza Block</option>
+          <option value="Umar Block">Umar Block</option>
+          <option value="ATC">ATC</option>
+        </select>
+        
+        <select
+          value={milkTypeFilter}
+          onChange={(e) => setMilkTypeFilter(e.target.value)}
+          className="filter-select"
+          disabled={isLoading}
+        >
+          <option value="All">All Milk Types</option>
+          <option value="Majah">Majah</option>
+          <option value="Goka">Goka</option>
+          <option value="Mix">Mix</option>
+        </select>
+      </div>
+
+      {/* Stats Section */}
+      <div className="stats-section">
+        <motion.div 
+          className="stat-card"
+          whileHover={{ y: -5 }}
+        >
+          <h4>Total Customers</h4>
+          <p>{totalCustomers}</p>
+        </motion.div>
+        
+        <motion.div 
+          className="stat-card"
+          whileHover={{ y: -5 }}
+        >
+          <h4>{blockFilter === 'All' ? 'Filtered' : blockFilter} Customers</h4>
+          <p>{filteredCount}</p>
+        </motion.div>
+        
+        <motion.div 
+          className="stat-card"
+          whileHover={{ y: -5 }}
+        >
+          <h4>Most Popular Milk</h4>
+          <p>{popularMilkType}</p>
+        </motion.div>
+      </div>
+
+      <motion.button
+        whileHover={{ scale: 1.05 }}
+        whileTap={{ scale: 0.95 }}
+        className="add-button"
+        onClick={() => {
+          setEditingCustomer(null);
+          setIsFormOpen(true);
+        }}
+        disabled={isLoading}
+      >
+        {isLoading ? 'Processing...' : 'Add New Customer'}
+      </motion.button>
+
+      {isLoading && !isFormOpen ? (
+        <motion.div
+          initial={{ opacity: 0 }}
+          animate={{ opacity: 1 }}
+          className="loading-spinner"
+        >
+          Loading customers...
+        </motion.div>
+      ) : (
+        <CustomerTable 
+          customers={filteredCustomers} 
+          onEdit={(customer) => {
+            setEditingCustomer(customer);
+            setIsFormOpen(true);
+          }}
+          onDelete={handleDelete}
+          isLoading={isLoading}
+        />
+      )}
+
+      <AnimatePresence>
+        {isFormOpen && (
+          <CustomerForm
+            customer={editingCustomer}
+            onSubmit={handleSubmit}
+            onClose={() => setIsFormOpen(false)}
+            isLoading={isLoading}
+          />
+        )}
+      </AnimatePresence>
+    </div>
+  );
+}
