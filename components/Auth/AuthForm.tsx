@@ -17,43 +17,129 @@ export default function AuthForm({ isLogin, onClose, onSwitchType }: AuthFormPro
   const [loading, setLoading] = useState(false);
   const router = useRouter();
 
-  const handleSubmit = async (e: React.FormEvent<HTMLFormElement>) => {
-    e.preventDefault();
-    setLoading(true);
-    setError('');
+// const handleSubmit = async (e: React.FormEvent<HTMLFormElement>) => {
+//   e.preventDefault();
+//   setLoading(true);
+//   setError('');
 
-    try {
-      const url = isLogin ? '/api/auth/login' : '/api/auth/signup';
-      const body = isLogin ? { username, password } : { username, password, name, role };
+//   try {
+//     const url = isLogin ? '/api/auth/login' : '/api/auth/signup';
+    
+//     // FIX: Convert username to email for Firebase
+//     const email = username.includes('@') ? username : `${username}@m-milk-shop.com`;
+    
+//     const body = isLogin 
+//       ? { username: email, password }  // Send as email
+//       : { username: email, password, name, role }; // Also for signup
 
-      const response = await fetch(url, {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify(body),
-      });
+//     const response = await fetch(url, {
+//       method: 'POST',
+//       headers: { 'Content-Type': 'application/json' },
+//       body: JSON.stringify(body),
+//     });
 
-      const data = await response.json();
-      if (!response.ok) throw new Error(data.message || 'Something went wrong');
+//     const data = await response.json();
+    
+//     // FIX: Check for data.success instead of response.ok
+//     if (!data.success) {
+//       throw new Error(data.message || 'Something went wrong');
+//     }
 
-      if (isLogin) {
-        localStorage.setItem('user', JSON.stringify(data.user));
-        router.push(data.user.role === 'ADMIN' ? '/admin/dashboard' : '/user/dashboard');
-        onClose?.();
-      } else {
-        setError('✅ User created successfully! Please login.');
-        setUsername('');
-        setPassword('');
-        setName('');
-        setRole('USER');
-        setTimeout(() => onSwitchType?.(), 2000);
-      }
-    } catch (err) {
-      setError(err instanceof Error ? err.message : 'An unknown error occurred');
-    } finally {
-      setLoading(false);
+//     if (isLogin) {
+//       // FIX: Store token if using Firebase Auth
+//       if (data.token) {
+//         localStorage.setItem('token', data.token);
+//       }
+//       localStorage.setItem('user', JSON.stringify(data.user));
+      
+//       router.push(data.user.role === 'ADMIN' ? '/admin/dashboard' : '/user/dashboard');
+//       onClose?.();
+//     } else {
+//       setError('✅ User created successfully! Please login.');
+//       setUsername('');
+//       setPassword('');
+//       setName('');
+//       setRole('USER');
+//       setTimeout(() => onSwitchType?.(), 2000);
+//     }
+//   } catch (err) {
+//     setError(err instanceof Error ? err.message : 'An unknown error occurred');
+//   } finally {
+//     setLoading(false);
+//   }
+// };
+
+
+const handleSubmit = async (e: React.FormEvent<HTMLFormElement>) => {
+  e.preventDefault();
+  setLoading(true);
+  setError('');
+
+  try {
+    const url = isLogin ? '/api/auth/login' : '/api/auth/signup';
+    
+    // Convert username to email for Firebase
+    const email = username.includes('@') ? username : `${username}@m-milk-shop.com`;
+    
+    const body = isLogin 
+      ? { username: email, password }  // Send as email
+      : { username: email, password, name, role }; // Also for signup
+
+    const response = await fetch(url, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify(body),
+    });
+
+    const data = await response.json();
+    
+    // Check for data.success instead of response.ok
+    if (!data.success) {
+      throw new Error(data.message || 'Something went wrong');
     }
-  };
 
+    if (isLogin) {
+      // Store token if using Firebase Auth
+      if (data.token) {
+        localStorage.setItem('token', data.token);
+      }
+      localStorage.setItem('user', JSON.stringify(data.user));
+      
+      // ✅ DEBUG: Add console logs to see what's happening
+      console.log('🔍 LOGIN RESPONSE:', data);
+      console.log('👤 User role:', data.user.role);
+      console.log('🔤 Role type:', typeof data.user.role);
+      console.log('📊 Is role ADMIN?', data.user.role === 'ADMIN');
+      console.log('📊 Is role admin?', data.user.role === 'admin');
+      console.log('📊 Is role Admin?', data.user.role === 'Admin');
+      
+      // ✅ FIXED: Better role check (case-insensitive)
+      const userRole = data.user.role?.toString().toUpperCase() || 'USER';
+      console.log('🎯 Normalized role:', userRole);
+      
+      if (userRole === 'ADMIN') {
+        console.log('🔄 Redirecting to ADMIN dashboard');
+        router.push('/admin/dashboard');
+      } else {
+        console.log('🔄 Redirecting to USER dashboard');
+        router.push('/user/dashboard');
+      }
+      
+      onClose?.();
+    } else {
+      setError('✅ User created successfully! Please login.');
+      setUsername('');
+      setPassword('');
+      setName('');
+      setRole('USER');
+      setTimeout(() => onSwitchType?.(), 2000);
+    }
+  } catch (err) {
+    setError(err instanceof Error ? err.message : 'An unknown error occurred');
+  } finally {
+    setLoading(false);
+  }
+};
   return (
     <div className="auth-form-container">
       <div className="auth-form">

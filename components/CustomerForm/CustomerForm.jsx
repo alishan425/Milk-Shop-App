@@ -274,7 +274,7 @@ const checkExistingCustomer = async () => {
     // Skip check if editing existing customer
     if (customer) return { exists: false };
     
-    const response = await fetch('/api/customers', {
+    const response = await fetch('/api/customers/customers', {
       method: 'POST',
       headers: {
         'Content-Type': 'application/json',

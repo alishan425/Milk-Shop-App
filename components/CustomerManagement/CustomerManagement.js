@@ -37,22 +37,76 @@ export default function CustomerManagement() {
     filterCustomers();
   }, [customers, searchTerm, blockFilter, milkTypeFilter]);
 
-  const fetchCustomers = async () => {
-    setIsLoading(true);
-    try {
-      const response = await fetch('/api/customers');
-      if (!response.ok) throw new Error('Failed to fetch customers');
-      const data = await response.json();
-      setCustomers(Array.isArray(data) ? data : []);
-      setError(null);
-    } catch (error) {
-      console.error('Error fetching customers:', error);
-      setCustomers([]);
-      setError(error.message);
-    } finally {
-      setIsLoading(false);
+  // const fetchCustomers = async () => {
+  //   setIsLoading(true);
+  //   try {
+  //     const response = await fetch('/api/customers/customers');
+  //     if (!response.ok) throw new Error('Failed to fetch customers');
+  //     const data = await response.json();
+  //     setCustomers(Array.isArray(data) ? data : []);
+  //     setError(null);
+  //   } catch (error) {
+  //     console.error('Error fetching customers:', error);
+  //     setCustomers([]);
+  //     setError(error.message);
+  //   } finally {
+  //     setIsLoading(false);
+  //   }
+  // };
+
+
+const fetchCustomers = async () => {
+  setIsLoading(true);
+  try {
+    const response = await fetch('/api/customers/customers');
+    
+    // Log response for debugging
+    console.log('Response status:', response.status, response.statusText);
+    
+    if (!response.ok) {
+      const errorText = await response.text();
+      console.error('❌ API Error Response:', errorText);
+      throw new Error(`HTTP ${response.status}: ${response.statusText}`);
     }
-  };
+    
+    const data = await response.json();
+    console.log('✅ API Data received:', data);
+    
+    // Handle both possible response formats
+    let customersArray = [];
+    
+    if (Array.isArray(data)) {
+      // Format 1: Direct array response
+      customersArray = data;
+      console.log('📋 Using direct array format');
+    } else if (data && data.success && Array.isArray(data.customers)) {
+      // Format 2: {success: true, customers: [...]}
+      customersArray = data.customers;
+      console.log('📋 Using success-object format');
+    } else if (data && Array.isArray(data)) {
+      // Extra safety check
+      customersArray = data;
+      console.log('📋 Using nested array format');
+    } else {
+      console.warn('⚠️ Unknown data format:', data);
+      customersArray = [];
+    }
+    
+    console.log(`✅ Setting ${customersArray.length} customers`);
+    setCustomers(customersArray);
+    setError(null);
+    
+  } catch (error) {
+    console.error('❌ Error fetching customers:', {
+      message: error.message,
+      stack: error.stack
+    });
+    setCustomers([]);
+    setError('Failed to load customers: ' + error.message);
+  } finally {
+    setIsLoading(false);
+  }
+};
 
   const filterCustomers = () => {
     if (!customers || customers.length === 0) {
@@ -101,7 +155,7 @@ export default function CustomerManagement() {
     setIsLoading(true);
     try {
       const method = editingCustomer ? 'PUT' : 'POST';
-      const url = '/api/customers';
+      const url = '/api/customers/customers';
 
       const response = await fetch(url, {
         method,
@@ -127,7 +181,7 @@ export default function CustomerManagement() {
   const handleDelete = async (id) => {
     setIsLoading(true);
     try {
-      const response = await fetch(`/api/customers?id=${id}`, {
+      const response = await fetch(`/api/customers/customers?id=${id}`, {
         method: 'DELETE'
       });
       
