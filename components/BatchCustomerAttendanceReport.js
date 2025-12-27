@@ -411,8 +411,8 @@ const BatchCustomerAttendanceReport = () => {
       try {
         setIsLoading(true);
         const [blocksRes, customersRes] = await Promise.all([
-          axios.get('/api/customerReportAPI?endpoint=blocks'),
-          axios.get('/api/customerReportAPI?endpoint=customers')
+          axios.get('/api/customers/customerReportAPI?endpoint=blocks'),
+          axios.get('/api/customers/customerReportAPI?endpoint=customers')
         ]);
         
         setBlocks(blocksRes.data);
@@ -453,7 +453,7 @@ const BatchCustomerAttendanceReport = () => {
 
   const generateCustomerReport = async (customer) => {
     try {
-      const response = await axios.get('/api/customerReportAPI', {
+      const response = await axios.get('/api/customers/customerReportAPI', {
         params: {
           endpoint: 'report',
           customerId: customer.id,
