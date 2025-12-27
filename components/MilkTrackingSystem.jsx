@@ -24,7 +24,7 @@ const MilkTrackingSystem = () => {
   useEffect(() => {
   const fetchAllBlocks = async () => {
     try {
-      const response = await axios.get('/api/customer_for_bill', {
+      const response = await axios.get('/api/customers/customer_for_bill', {
         params: { fetch: 'blocks' }
       });
       // Sort blocks alphabetically (case-insensitive)
@@ -47,7 +47,7 @@ const MilkTrackingSystem = () => {
 
   const fetchCustomers = async () => {
     try {
-      const response = await axios.get('/api/customer_for_bill', {
+      const response = await axios.get('/api/customers/customer_for_bill', {
         params: { 
           block: selectedBlock, 
           milkType: selectedMilkType,
@@ -97,7 +97,7 @@ const MilkTrackingSystem = () => {
   setIsLoading(true);
   try {
     const dateStr = selectedDate.toLocaleDateString('en-CA');
-    const response = await axios.get('/api/date', {
+    const response = await axios.get('/api/attendance/date', {
       params: { 
         date: dateStr,
         shift,
@@ -176,7 +176,7 @@ const MilkTrackingSystem = () => {
       //   shift: normalizedShift
       // });
 
-      await axios.post('/api/date', {
+      await axios.post('/api/attendance/date', {
   date: dateStr,  // Include date in the request body
   updates,
   shift: normalizedShift

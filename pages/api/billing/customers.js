@@ -128,7 +128,203 @@
 
 
 
-// pages/api/billing/customers.js
+// // pages/api/billing/customers.js
+// import { db } from '../../../lib/firebase';
+// import { 
+//   collection, 
+//   query, 
+//   where, 
+//   getDocs, 
+//   orderBy,
+//   Timestamp
+// } from 'firebase/firestore';
+
+// export default async function handler(req, res) {
+//   if (req.method !== 'GET') {
+//     return res.status(405).json({ message: 'Method Not Allowed' });
+//   }
+
+//   try {
+//     const { month, block = 'all', search = '' } = req.query;
+
+//     // Validate required parameters
+//     if (!month) {
+//       return res.status(400).json({ 
+//         message: 'Month parameter is required',
+//         example: '?month=2024-01' 
+//       });
+//     }
+
+//     // Validate month format (YYYY-MM)
+//     if (!/^\d{4}-\d{2}$/.test(month)) {
+//       return res.status(400).json({ 
+//         message: 'Invalid month format',
+//         correctFormat: 'YYYY-MM' 
+//       });
+//     }
+
+//     // Calculate date range for the month
+//     const [year, monthNum] = month.split('-').map(Number);
+//     const startDate = new Date(year, monthNum - 1, 1);
+//     const endDate = new Date(year, monthNum, 0, 23, 59, 59, 999);
+    
+//     const startTimestamp = Timestamp.fromDate(startDate);
+//     const endTimestamp = Timestamp.fromDate(endDate);
+
+//     // Build customer query conditions
+//     let customerConditions = [
+//       where('isActive', '==', true)
+//     ];
+    
+//     if (block !== 'all') {
+//       customerConditions.push(where('block', '==', block));
+//     }
+    
+//     // Note: Firestore doesn't support OR queries with different fields easily
+//     // We'll filter in JavaScript for search
+
+//     // Fetch customers
+//     const customersQuery = query(
+//       collection(db, 'customers'),
+//       ...customerConditions,
+//       orderBy('block', 'asc'),
+//       orderBy('houseNo', 'asc')
+//     );
+    
+//     const customersSnapshot = await getDocs(customersQuery);
+
+//     // Process each customer in parallel
+//     const customerPromises = [];
+//     const customerDocs = [];
+
+//     customersSnapshot.forEach((doc) => {
+//       const customer = doc.data();
+      
+//       // Apply search filter in JavaScript
+//       if (search) {
+//         const searchLower = search.toLowerCase();
+//         const nameMatch = customer.name?.toLowerCase().includes(searchLower);
+//         const houseNoMatch = customer.houseNo?.toLowerCase().includes(searchLower);
+        
+//         if (!nameMatch && !houseNoMatch) {
+//           return; // Skip this customer
+//         }
+//       }
+
+//       customerDocs.push({
+//         id: doc.id,
+//         ...customer
+//       });
+
+//       // Create promise for each customer's related data
+//       customerPromises.push(
+//         Promise.all([
+//           // Fetch billing for this month
+//           getDocs(query(
+//             collection(db, 'customers', doc.id, 'billings'),
+//             where('month', '==', month)
+//           )),
+          
+//           // Fetch attendance for this month
+//           getDocs(query(
+//             collection(db, 'customers', doc.id, 'attendances'),
+//             where('date', '>=', startTimestamp),
+//             where('date', '<=', endTimestamp),
+//             orderBy('date', 'asc')
+//           )),
+          
+//           // Fetch latest payment for this billing
+//           getDocs(query(
+//             collection(db, 'customers', doc.id, 'billings'),
+//             where('month', '==', month)
+//           )).then(billingSnapshot => {
+//             if (billingSnapshot.empty) return Promise.resolve([]);
+//             const billingId = billingSnapshot.docs[0].id;
+//             return getDocs(query(
+//               collection(db, 'customers', doc.id, 'billings', billingId, 'payments'),
+//               orderBy('paymentDate', 'desc'),
+//               limit(1)
+//             ));
+//           })
+//         ])
+//       );
+//     });
+
+//     // Wait for all data to be fetched
+//     const allCustomerData = await Promise.all(customerPromises);
+    
+//     // Transform customer data for response
+//     const transformedCustomers = customerDocs.map((customer, index) => {
+//       const [billingSnapshot, attendanceSnapshot, paymentSnapshot] = allCustomerData[index];
+//       const billing = billingSnapshot.empty ? null : billingSnapshot.docs[0].data();
+//       const attendances = attendanceSnapshot.docs.map(doc => ({
+//         id: doc.id,
+//         ...doc.data(),
+//         date: doc.data().date?.toDate ? doc.data().date.toDate() : new Date(doc.data().date)
+//       }));
+      
+//       const lastPayment = paymentSnapshot.empty ? null : paymentSnapshot.docs[0]?.data();
+      
+//       // Calculate total amount from attendance records
+//       const totalAmount = attendances.reduce((sum, attendance) => sum + (attendance.totalRs || 0), 0);
+//       const paidAmount = billing?.paidAmountRs || 0;
+//       const balance = totalAmount - paidAmount;
+
+//       // Determine payment status
+//       let paymentStatus = 'unpaid';
+//       if (paidAmount >= totalAmount && totalAmount > 0) {
+//         paymentStatus = 'paid';
+//       } else if (paidAmount > 0) {
+//         paymentStatus = 'partial';
+//       }
+
+//       return {
+//         id: customer.id,
+//         name: customer.name,
+//         houseNo: customer.houseNo,
+//         block: customer.block,
+//         contact: customer.contact,
+//         milkType: customer.milkType,
+//         shift: customer.shift,
+//         totalAmount,
+//         paidAmount,
+//         balance,
+//         paymentStatus,
+//         attendanceCount: attendances.length,
+//         lastPaymentDate: billing?.lastPaymentDate,
+//         receiptId: lastPayment?.receiptId || null,
+//         days: attendances.map(attendance => ({
+//           date: attendance.date,
+//           litres: attendance.quantityLtr,
+//           amount: attendance.totalRs
+//         })),
+//         billingId: billingSnapshot.empty ? null : billingSnapshot.docs[0].id
+//       };
+//     });
+
+//     return res.status(200).json(transformedCustomers);
+    
+//   } catch (error) {
+//     console.error('Error in /api/billing/customers:', error);
+    
+//     // Handle Firestore index errors
+//     if (error.code === 'failed-precondition') {
+//       return res.status(500).json({ 
+//         message: 'Database index required. Please check Firebase console.',
+//         error: 'Index missing for query'
+//       });
+//     }
+    
+//     return res.status(500).json({ 
+//       message: 'Internal Server Error',
+//       error: process.env.NODE_ENV === 'development' ? error.message : 'Please try again later'
+//     });
+//   }
+// }
+
+
+
+// pages/api/billing/customers.js - UPDATED FOR FLAT STRUCTURE
 import { db } from '../../../lib/firebase';
 import { 
   collection, 
@@ -147,23 +343,13 @@ export default async function handler(req, res) {
   try {
     const { month, block = 'all', search = '' } = req.query;
 
-    // Validate required parameters
-    if (!month) {
+    if (!month || !/^\d{4}-\d{2}$/.test(month)) {
       return res.status(400).json({ 
-        message: 'Month parameter is required',
-        example: '?month=2024-01' 
+        message: 'Invalid month format. Use YYYY-MM',
+        example: '?month=2025-01'
       });
     }
 
-    // Validate month format (YYYY-MM)
-    if (!/^\d{4}-\d{2}$/.test(month)) {
-      return res.status(400).json({ 
-        message: 'Invalid month format',
-        correctFormat: 'YYYY-MM' 
-      });
-    }
-
-    // Calculate date range for the month
     const [year, monthNum] = month.split('-').map(Number);
     const startDate = new Date(year, monthNum - 1, 1);
     const endDate = new Date(year, monthNum, 0, 23, 59, 59, 999);
@@ -171,17 +357,14 @@ export default async function handler(req, res) {
     const startTimestamp = Timestamp.fromDate(startDate);
     const endTimestamp = Timestamp.fromDate(endDate);
 
-    // Build customer query conditions
-    let customerConditions = [
-      where('isActive', '==', true)
-    ];
+    console.log('📅 Fetching billing for:', { month, year, monthNum });
+
+    // Build customer query
+    let customerConditions = [where('isActive', '==', true)];
     
     if (block !== 'all') {
       customerConditions.push(where('block', '==', block));
     }
-    
-    // Note: Firestore doesn't support OR queries with different fields easily
-    // We'll filter in JavaScript for search
 
     // Fetch customers
     const customersQuery = query(
@@ -193,81 +376,73 @@ export default async function handler(req, res) {
     
     const customersSnapshot = await getDocs(customersQuery);
 
-    // Process each customer in parallel
-    const customerPromises = [];
-    const customerDocs = [];
+    // Fetch ALL attendance for this month from flat collection
+    const attendanceQuery = query(
+      collection(db, 'attendances'),
+      where('year', '==', year),
+      where('month', '==', monthNum)
+    );
 
-    customersSnapshot.forEach((doc) => {
-      const customer = doc.data();
+    const attendanceSnapshot = await getDocs(attendanceQuery);
+
+    // Group attendance by customerId
+    const attendanceByCustomer = {};
+    attendanceSnapshot.forEach((docSnap) => {
+      const data = docSnap.data();
+      const customerId = data.customerId;
       
-      // Apply search filter in JavaScript
+      if (!attendanceByCustomer[customerId]) {
+        attendanceByCustomer[customerId] = [];
+      }
+      
+      attendanceByCustomer[customerId].push({
+        id: docSnap.id,
+        ...data,
+        date: data.date?.toDate ? data.date.toDate() : new Date(data.date)
+      });
+    });
+
+    console.log(`✅ Found ${Object.keys(attendanceByCustomer).length} customers with attendance`);
+
+    // Fetch billing records
+    const billingQuery = query(
+      collection(db, 'billings'),
+      where('month', '==', month)
+    );
+    const billingSnapshot = await getDocs(billingQuery);
+
+    // Group billing by customerId
+    const billingByCustomer = {};
+    billingSnapshot.forEach((docSnap) => {
+      const data = docSnap.data();
+      billingByCustomer[data.customerId] = {
+        id: docSnap.id,
+        ...data
+      };
+    });
+
+    // Transform customer data
+    const transformedCustomers = [];
+    
+    customersSnapshot.forEach((docSnap) => {
+      const customer = docSnap.data();
+      const customerId = docSnap.id;
+      
+      // Apply search filter
       if (search) {
         const searchLower = search.toLowerCase();
         const nameMatch = customer.name?.toLowerCase().includes(searchLower);
         const houseNoMatch = customer.houseNo?.toLowerCase().includes(searchLower);
         
-        if (!nameMatch && !houseNoMatch) {
-          return; // Skip this customer
-        }
+        if (!nameMatch && !houseNoMatch) return;
       }
 
-      customerDocs.push({
-        id: doc.id,
-        ...customer
-      });
-
-      // Create promise for each customer's related data
-      customerPromises.push(
-        Promise.all([
-          // Fetch billing for this month
-          getDocs(query(
-            collection(db, 'customers', doc.id, 'billings'),
-            where('month', '==', month)
-          )),
-          
-          // Fetch attendance for this month
-          getDocs(query(
-            collection(db, 'customers', doc.id, 'attendances'),
-            where('date', '>=', startTimestamp),
-            where('date', '<=', endTimestamp),
-            orderBy('date', 'asc')
-          )),
-          
-          // Fetch latest payment for this billing
-          getDocs(query(
-            collection(db, 'customers', doc.id, 'billings'),
-            where('month', '==', month)
-          )).then(billingSnapshot => {
-            if (billingSnapshot.empty) return Promise.resolve([]);
-            const billingId = billingSnapshot.docs[0].id;
-            return getDocs(query(
-              collection(db, 'customers', doc.id, 'billings', billingId, 'payments'),
-              orderBy('paymentDate', 'desc'),
-              limit(1)
-            ));
-          })
-        ])
-      );
-    });
-
-    // Wait for all data to be fetched
-    const allCustomerData = await Promise.all(customerPromises);
-    
-    // Transform customer data for response
-    const transformedCustomers = customerDocs.map((customer, index) => {
-      const [billingSnapshot, attendanceSnapshot, paymentSnapshot] = allCustomerData[index];
-      const billing = billingSnapshot.empty ? null : billingSnapshot.docs[0].data();
-      const attendances = attendanceSnapshot.docs.map(doc => ({
-        id: doc.id,
-        ...doc.data(),
-        date: doc.data().date?.toDate ? doc.data().date.toDate() : new Date(doc.data().date)
-      }));
+      const attendances = attendanceByCustomer[customerId] || [];
+      const billing = billingByCustomer[customerId] || {};
       
-      const lastPayment = paymentSnapshot.empty ? null : paymentSnapshot.docs[0]?.data();
-      
-      // Calculate total amount from attendance records
-      const totalAmount = attendances.reduce((sum, attendance) => sum + (attendance.totalRs || 0), 0);
-      const paidAmount = billing?.paidAmountRs || 0;
+      // Calculate totals
+      const totalAmount = attendances.reduce((sum, att) => sum + (att.totalRs || 0), 0);
+      const paidAmount = billing.paidAmountRs || 0;
       const balance = totalAmount - paidAmount;
 
       // Determine payment status
@@ -278,8 +453,8 @@ export default async function handler(req, res) {
         paymentStatus = 'partial';
       }
 
-      return {
-        id: customer.id,
+      transformedCustomers.push({
+        id: customerId,
         name: customer.name,
         houseNo: customer.houseNo,
         block: customer.block,
@@ -291,33 +466,34 @@ export default async function handler(req, res) {
         balance,
         paymentStatus,
         attendanceCount: attendances.length,
-        lastPaymentDate: billing?.lastPaymentDate,
-        receiptId: lastPayment?.receiptId || null,
-        days: attendances.map(attendance => ({
-          date: attendance.date,
-          litres: attendance.quantityLtr,
-          amount: attendance.totalRs
+        lastPaymentDate: billing.lastPaymentDate || null,
+        receiptId: billing.receiptId || null,
+        days: attendances.map(att => ({
+          date: att.date,
+          litres: att.quantityLtr,
+          amount: att.totalRs,
+          shift: att.shift
         })),
-        billingId: billingSnapshot.empty ? null : billingSnapshot.docs[0].id
-      };
+        billingId: billing.id || null
+      });
     });
 
+    console.log(`✅ Returning ${transformedCustomers.length} customers`);
     return res.status(200).json(transformedCustomers);
     
   } catch (error) {
-    console.error('Error in /api/billing/customers:', error);
+    console.error('❌ Error in /api/billing/customers:', error);
     
-    // Handle Firestore index errors
     if (error.code === 'failed-precondition') {
       return res.status(500).json({ 
-        message: 'Database index required. Please check Firebase console.',
+        message: 'Database index required',
         error: 'Index missing for query'
       });
     }
     
     return res.status(500).json({ 
       message: 'Internal Server Error',
-      error: process.env.NODE_ENV === 'development' ? error.message : 'Please try again later'
+      error: process.env.NODE_ENV === 'development' ? error.message : 'Try again later'
     });
   }
 }
