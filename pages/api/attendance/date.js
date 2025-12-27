@@ -606,7 +606,495 @@
 
 
 
-// pages/api/attendance/date.js - FLAT COLLECTION STRUCTURE
+
+
+
+
+// // pages/api/attendance/date.js - FLAT COLLECTION STRUCTURE
+// import { db } from '../../../lib/firebase';
+// import { 
+//   collection, 
+//   query, 
+//   where, 
+//   getDocs, 
+//   doc, 
+//   setDoc,
+//   Timestamp,
+//   orderBy,
+//   limit
+// } from 'firebase/firestore';
+
+// export default async function handler(req, res) {
+//   const dateParam = req.method === 'GET' ? req.query.date : req.body.date || req.query.date;
+  
+//   if (!dateParam || isNaN(new Date(dateParam).getTime())) {
+//     return res.status(400).json({ error: 'Valid date parameter is required' });
+//   }
+
+//   const targetDate = new Date(dateParam);
+//   const targetDateTimestamp = Timestamp.fromDate(targetDate);
+//   const year = targetDate.getFullYear();
+//   const month = targetDate.getMonth() + 1; // 1-12
+
+//   if (req.method === 'GET') {
+//     try {
+//       const { shift = 'Morning', block = 'all', milkType = 'all' } = req.query;
+//       console.log('📅 Fetching attendance for:', { date: dateParam, shift, block, milkType });
+
+//       // Build customer filter conditions
+//       let customerConditions = [
+//         where('isActive', '==', true),
+//         where('shift', '==', shift)
+//       ];
+      
+//       if (block !== 'all') {
+//         customerConditions.push(where('block', '==', block));
+//       }
+      
+//       if (milkType !== 'all') {
+//         customerConditions.push(where('milkType', '==', milkType));
+//       }
+
+//       // Fetch customers
+//       const customersSnapshot = await getDocs(
+//         query(collection(db, 'customers'), ...customerConditions)
+//       );
+
+//       const customers = [];
+//       customersSnapshot.forEach((docSnap) => {
+//         customers.push({
+//           id: docSnap.id,
+//           ...docSnap.data()
+//         });
+//       });
+
+//       // Fetch attendance for this specific date and shift from flat collection
+//       const dateStr = targetDate.toISOString().split('T')[0];
+//       const attendanceQuery = query(
+//         collection(db, 'attendances'),
+//         where('date', '==', targetDateTimestamp),
+//         where('shift', '==', shift)
+//       );
+
+//       const attendanceSnapshot = await getDocs(attendanceQuery);
+      
+//       // Create a map of attendance records by customerId
+//       const attendanceMap = {};
+//       attendanceSnapshot.forEach((docSnap) => {
+//         const data = docSnap.data();
+//         attendanceMap[data.customerId] = {
+//           ...data,
+//           recordId: docSnap.id
+//         };
+//       });
+
+//       // Combine customers with their attendance
+//       const result = customers.map((customer) => {
+//         const attendanceData = attendanceMap[customer.id];
+//         const litres = attendanceData?.quantityLtr || customer.litres || 1;
+
+//         return {
+//           customer: {
+//             ...customer,
+//             _id: customer.id,
+//             shifts: [customer.shift],
+//           },
+//           attendance: {
+//             present: litres > 0,
+//             litres: litres,
+//           },
+//           recordId: attendanceData?.recordId || null,
+//         };
+//       });
+
+//       console.log(`✅ Found ${result.length} customers, ${Object.keys(attendanceMap).length} with attendance`);
+//       return res.status(200).json(result);
+//     } catch (error) {
+//       console.error('❌ GET Error:', error);
+//       return res.status(500).json({ 
+//         error: 'Failed to fetch attendance data',
+//         details: error.message,
+//         code: error.code
+//       });
+//     }
+//   }
+
+//   if (req.method === 'POST') {
+//     try {
+//       const { updates, shift: bodyShift = req.query.shift } = req.body;
+
+//       if (!updates || !Array.isArray(updates)) {
+//         return res.status(400).json({ error: 'Updates array is required' });
+//       }
+
+//       const normalizedShift = 
+//         bodyShift.charAt(0).toUpperCase() + bodyShift.slice(1).toLowerCase();
+
+//       if (!['Morning', 'Evening'].includes(normalizedShift)) {
+//         return res.status(400).json({ error: 'Shift must be Morning or Evening' });
+//       }
+
+//       // Get latest milk price
+//       const milkPriceQuery = query(
+//         collection(db, 'milkPrices'),
+//         orderBy('dateFrom', 'desc'),
+//         limit(10)
+//       );
+      
+//       const milkPriceSnapshot = await getDocs(milkPriceQuery);
+      
+//       if (milkPriceSnapshot.empty) {
+//         return res.status(400).json({
+//           error: 'No milk prices configured',
+//           details: 'Please add milk prices first'
+//         });
+//       }
+
+//       // Find the right price for target date
+//       let milkPrice = null;
+//       for (const priceDoc of milkPriceSnapshot.docs) {
+//         const price = priceDoc.data();
+//         const priceDate = price.dateFrom.toDate();
+        
+//         if (priceDate <= targetDate) {
+//           milkPrice = price;
+//           break;
+//         }
+//       }
+
+//       if (!milkPrice) {
+//         milkPrice = milkPriceSnapshot.docs[milkPriceSnapshot.docs.length - 1].data();
+//       }
+
+//       console.log('💰 Using milk price:', {
+//         priceGoka: milkPrice.priceGoka,
+//         priceMajah: milkPrice.priceMajah
+//       });
+
+//       // Process all updates - Save to FLAT attendances collection
+//       const results = await Promise.all(
+//         updates.map(async (update) => {
+//           const customerId = String(update.customerId || update._id);
+//           if (!customerId) throw new Error(`Invalid customer ID`);
+
+//           const quantityLtr = update.status ? Number(update.litres) || 0 : 0;
+//           const pricePerLitre = 
+//             update.milkType === 'Majah' ? milkPrice.priceMajah : milkPrice.priceGoka;
+
+//           // Create document ID: {customerId}_{date}_{shift}
+//           const dateStr = targetDate.toISOString().split('T')[0];
+//           const attendanceId = `${customerId}_${dateStr}_${normalizedShift}`;
+          
+//           // Reference to flat collection
+//           const attendanceRef = doc(db, 'attendances', attendanceId);
+
+//           const attendanceData = {
+//             customerId: customerId,
+//             date: targetDateTimestamp,
+//             year: year,
+//             month: month,
+//             shift: normalizedShift,
+//             quantityLtr: quantityLtr,
+//             totalRs: quantityLtr * pricePerLitre,
+//             milkType: update.milkType || 'Majah',
+//             createdAt: Timestamp.now(),
+//             updatedAt: Timestamp.now()
+//           };
+
+//           await setDoc(attendanceRef, attendanceData, { merge: true });
+
+//           return {
+//             id: attendanceId,
+//             ...attendanceData
+//           };
+//         })
+//       );
+
+//       console.log(`✅ Saved ${results.length} attendance records`);
+
+//       return res.status(200).json({
+//         success: true,
+//         savedRecords: results.length,
+//         date: targetDate.toISOString().split('T')[0],
+//         shift: normalizedShift,
+//         results: results
+//       });
+//     } catch (error) {
+//       console.error('❌ POST Error:', error);
+//       return res.status(500).json({
+//         error: 'Failed to save attendance',
+//         details: error.message
+//       });
+//     }
+//   }
+
+//   res.setHeader('Allow', ['GET', 'POST']);
+//   return res.status(405).json({ error: `Method ${req.method} Not Allowed` });
+// }
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+// // pages/api/attendance/date.js - FIXED CUSTOMER ID HANDLING
+// import { db } from '../../../lib/firebase';
+// import { 
+//   collection, 
+//   query, 
+//   where, 
+//   getDocs, 
+//   doc, 
+//   setDoc,
+//   Timestamp,
+//   orderBy,
+//   limit
+// } from 'firebase/firestore';
+
+// export default async function handler(req, res) {
+//   const dateParam = req.method === 'GET' ? req.query.date : req.body.date || req.query.date;
+  
+//   if (!dateParam || isNaN(new Date(dateParam).getTime())) {
+//     return res.status(400).json({ error: 'Valid date parameter is required' });
+//   }
+
+//   const targetDate = new Date(dateParam);
+//   const targetDateTimestamp = Timestamp.fromDate(targetDate);
+//   const year = targetDate.getFullYear();
+//   const month = targetDate.getMonth() + 1;
+
+//   if (req.method === 'GET') {
+//     try {
+//       const { shift = 'Morning', block = 'all', milkType = 'all' } = req.query;
+//       console.log('📅 Fetching attendance for:', { date: dateParam, shift, block, milkType });
+
+//       let customerConditions = [
+//         where('isActive', '==', true),
+//         where('shift', '==', shift)
+//       ];
+      
+//       if (block !== 'all') {
+//         customerConditions.push(where('block', '==', block));
+//       }
+      
+//       if (milkType !== 'all') {
+//         customerConditions.push(where('milkType', '==', milkType));
+//       }
+
+//       const customersSnapshot = await getDocs(
+//         query(collection(db, 'customers'), ...customerConditions)
+//       );
+
+//       const customers = [];
+//       customersSnapshot.forEach((docSnap) => {
+//         customers.push({
+//           id: docSnap.id,
+//           ...docSnap.data()
+//         });
+//       });
+
+//       // Fetch attendance from flat collection
+//       const dateStr = targetDate.toISOString().split('T')[0];
+//       const attendanceQuery = query(
+//         collection(db, 'attendances'),
+//         where('date', '==', targetDateTimestamp),
+//         where('shift', '==', shift)
+//       );
+
+//       const attendanceSnapshot = await getDocs(attendanceQuery);
+      
+//       const attendanceMap = {};
+//       attendanceSnapshot.forEach((docSnap) => {
+//         const data = docSnap.data();
+//         attendanceMap[data.customerId] = {
+//           ...data,
+//           recordId: docSnap.id
+//         };
+//       });
+
+//       const result = customers.map((customer) => {
+//         const attendanceData = attendanceMap[customer.id];
+//         const litres = attendanceData?.quantityLtr || customer.litres || 1;
+
+//         return {
+//           customer: {
+//             ...customer,
+//             _id: customer.id,
+//             shifts: [customer.shift],
+//           },
+//           attendance: {
+//             present: litres > 0,
+//             litres: litres,
+//           },
+//           recordId: attendanceData?.recordId || null,
+//         };
+//       });
+
+//       console.log(`✅ Found ${result.length} customers, ${Object.keys(attendanceMap).length} with attendance`);
+//       return res.status(200).json(result);
+//     } catch (error) {
+//       console.error('❌ GET Error:', error);
+//       return res.status(500).json({ 
+//         error: 'Failed to fetch attendance data',
+//         details: error.message
+//       });
+//     }
+//   }
+
+//   if (req.method === 'POST') {
+//     try {
+//       const { updates, shift: bodyShift = req.query.shift } = req.body;
+
+//       if (!updates || !Array.isArray(updates)) {
+//         return res.status(400).json({ error: 'Updates array is required' });
+//       }
+
+//       const normalizedShift = 
+//         bodyShift.charAt(0).toUpperCase() + bodyShift.slice(1).toLowerCase();
+
+//       if (!['Morning', 'Evening'].includes(normalizedShift)) {
+//         return res.status(400).json({ error: 'Shift must be Morning or Evening' });
+//       }
+
+//       // Get milk price
+//       const milkPriceQuery = query(
+//         collection(db, 'milkPrices'),
+//         orderBy('dateFrom', 'desc'),
+//         limit(10)
+//       );
+      
+//       const milkPriceSnapshot = await getDocs(milkPriceQuery);
+      
+//       if (milkPriceSnapshot.empty) {
+//         return res.status(400).json({
+//           error: 'No milk prices configured'
+//         });
+//       }
+
+//       let milkPrice = null;
+//       for (const priceDoc of milkPriceSnapshot.docs) {
+//         const price = priceDoc.data();
+//         const priceDate = price.dateFrom.toDate();
+        
+//         if (priceDate <= targetDate) {
+//           milkPrice = price;
+//           break;
+//         }
+//       }
+
+//       if (!milkPrice) {
+//         milkPrice = milkPriceSnapshot.docs[milkPriceSnapshot.docs.length - 1].data();
+//       }
+
+//       console.log('💰 Using milk price:', {
+//         priceGoka: milkPrice.priceGoka,
+//         priceMajah: milkPrice.priceMajah
+//       });
+
+//       // ✅ FIX: Proper customer ID validation and extraction
+//       const results = await Promise.all(
+//         updates.map(async (update, index) => {
+//           // ✅ CRITICAL FIX: Extract customer ID properly
+//           let customerId = update.customerId || update._id;
+          
+//           // Convert to string and validate
+//           if (!customerId || customerId === 'null' || customerId === 'undefined') {
+//             console.error('❌ Invalid customer ID in update:', update);
+//             throw new Error(`Invalid customer ID at index ${index}. Got: ${customerId}`);
+//           }
+          
+//           customerId = String(customerId).trim();
+          
+//           // Additional validation
+//           if (customerId.length === 0) {
+//             throw new Error(`Empty customer ID at index ${index}`);
+//           }
+
+//           const quantityLtr = update.status ? Number(update.litres) || 0 : 0;
+//           const pricePerLitre = 
+//             update.milkType === 'Majah' ? milkPrice.priceMajah : milkPrice.priceGoka;
+
+//           // Create document ID
+//           const dateStr = targetDate.toISOString().split('T')[0];
+//           const attendanceId = `${customerId}_${dateStr}_${normalizedShift}`;
+          
+//           const attendanceRef = doc(db, 'attendances', attendanceId);
+
+//           const attendanceData = {
+//             customerId: customerId, // ✅ Now guaranteed to be valid
+//             date: targetDateTimestamp,
+//             year: year,
+//             month: month,
+//             shift: normalizedShift,
+//             quantityLtr: quantityLtr,
+//             totalRs: quantityLtr * pricePerLitre,
+//             milkType: update.milkType || 'Majah',
+//             createdAt: Timestamp.now(),
+//             updatedAt: Timestamp.now()
+//           };
+
+//           console.log(`📝 Saving attendance for customer ${customerId}:`, {
+//             id: attendanceId,
+//             litres: quantityLtr,
+//             amount: attendanceData.totalRs
+//           });
+
+//           await setDoc(attendanceRef, attendanceData, { merge: true });
+
+//           return {
+//             id: attendanceId,
+//             ...attendanceData
+//           };
+//         })
+//       );
+
+//       console.log(`✅ Saved ${results.length} attendance records`);
+
+//       return res.status(200).json({
+//         success: true,
+//         savedRecords: results.length,
+//         date: targetDate.toISOString().split('T')[0],
+//         shift: normalizedShift,
+//         results: results
+//       });
+//     } catch (error) {
+//       console.error('❌ POST Error:', error);
+//       return res.status(500).json({
+//         error: 'Failed to save attendance',
+//         details: error.message
+//       });
+//     }
+//   }
+
+//   res.setHeader('Allow', ['GET', 'POST']);
+//   return res.status(405).json({ error: `Method ${req.method} Not Allowed` });
+// }
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+// pages/api/attendance/date.js - WITH INCREMENTAL BILLING
 import { db } from '../../../lib/firebase';
 import { 
   collection, 
@@ -615,6 +1103,9 @@ import {
   getDocs, 
   doc, 
   setDoc,
+  getDoc,
+  updateDoc,
+  increment,
   Timestamp,
   orderBy,
   limit
@@ -630,14 +1121,14 @@ export default async function handler(req, res) {
   const targetDate = new Date(dateParam);
   const targetDateTimestamp = Timestamp.fromDate(targetDate);
   const year = targetDate.getFullYear();
-  const month = targetDate.getMonth() + 1; // 1-12
+  const month = targetDate.getMonth() + 1;
+  const monthKey = `${year}-${String(month).padStart(2, '0')}`; // e.g., "2025-12"
 
   if (req.method === 'GET') {
     try {
       const { shift = 'Morning', block = 'all', milkType = 'all' } = req.query;
       console.log('📅 Fetching attendance for:', { date: dateParam, shift, block, milkType });
 
-      // Build customer filter conditions
       let customerConditions = [
         where('isActive', '==', true),
         where('shift', '==', shift)
@@ -651,7 +1142,6 @@ export default async function handler(req, res) {
         customerConditions.push(where('milkType', '==', milkType));
       }
 
-      // Fetch customers
       const customersSnapshot = await getDocs(
         query(collection(db, 'customers'), ...customerConditions)
       );
@@ -664,8 +1154,7 @@ export default async function handler(req, res) {
         });
       });
 
-      // Fetch attendance for this specific date and shift from flat collection
-      const dateStr = targetDate.toISOString().split('T')[0];
+      // Fetch attendance from flat collection
       const attendanceQuery = query(
         collection(db, 'attendances'),
         where('date', '==', targetDateTimestamp),
@@ -674,7 +1163,6 @@ export default async function handler(req, res) {
 
       const attendanceSnapshot = await getDocs(attendanceQuery);
       
-      // Create a map of attendance records by customerId
       const attendanceMap = {};
       attendanceSnapshot.forEach((docSnap) => {
         const data = docSnap.data();
@@ -684,7 +1172,6 @@ export default async function handler(req, res) {
         };
       });
 
-      // Combine customers with their attendance
       const result = customers.map((customer) => {
         const attendanceData = attendanceMap[customer.id];
         const litres = attendanceData?.quantityLtr || customer.litres || 1;
@@ -709,8 +1196,7 @@ export default async function handler(req, res) {
       console.error('❌ GET Error:', error);
       return res.status(500).json({ 
         error: 'Failed to fetch attendance data',
-        details: error.message,
-        code: error.code
+        details: error.message
       });
     }
   }
@@ -730,7 +1216,7 @@ export default async function handler(req, res) {
         return res.status(400).json({ error: 'Shift must be Morning or Evening' });
       }
 
-      // Get latest milk price
+      // Get milk price
       const milkPriceQuery = query(
         collection(db, 'milkPrices'),
         orderBy('dateFrom', 'desc'),
@@ -741,12 +1227,10 @@ export default async function handler(req, res) {
       
       if (milkPriceSnapshot.empty) {
         return res.status(400).json({
-          error: 'No milk prices configured',
-          details: 'Please add milk prices first'
+          error: 'No milk prices configured'
         });
       }
 
-      // Find the right price for target date
       let milkPrice = null;
       for (const priceDoc of milkPriceSnapshot.docs) {
         const price = priceDoc.data();
@@ -767,23 +1251,42 @@ export default async function handler(req, res) {
         priceMajah: milkPrice.priceMajah
       });
 
-      // Process all updates - Save to FLAT attendances collection
+      // Process all updates with INCREMENTAL BILLING
       const results = await Promise.all(
-        updates.map(async (update) => {
-          const customerId = String(update.customerId || update._id);
-          if (!customerId) throw new Error(`Invalid customer ID`);
+        updates.map(async (update, index) => {
+          let customerId = update.customerId || update._id;
+          
+          if (!customerId || customerId === 'null' || customerId === 'undefined') {
+            console.error('❌ Invalid customer ID in update:', update);
+            throw new Error(`Invalid customer ID at index ${index}. Got: ${customerId}`);
+          }
+          
+          customerId = String(customerId).trim();
+          
+          if (customerId.length === 0) {
+            throw new Error(`Empty customer ID at index ${index}`);
+          }
 
           const quantityLtr = update.status ? Number(update.litres) || 0 : 0;
           const pricePerLitre = 
             update.milkType === 'Majah' ? milkPrice.priceMajah : milkPrice.priceGoka;
+          const todayAmount = quantityLtr * pricePerLitre;
 
-          // Create document ID: {customerId}_{date}_{shift}
+          // Create document ID
           const dateStr = targetDate.toISOString().split('T')[0];
           const attendanceId = `${customerId}_${dateStr}_${normalizedShift}`;
           
-          // Reference to flat collection
+          // ✅ CHECK: Get previous attendance for this day/shift (if editing)
           const attendanceRef = doc(db, 'attendances', attendanceId);
+          const existingAttendance = await getDoc(attendanceRef);
+          const previousAmount = existingAttendance.exists() 
+            ? existingAttendance.data().totalRs || 0 
+            : 0;
 
+          // Calculate the DELTA (difference from previous)
+          const amountDelta = todayAmount - previousAmount;
+
+          // Save attendance record
           const attendanceData = {
             customerId: customerId,
             date: targetDateTimestamp,
@@ -791,13 +1294,60 @@ export default async function handler(req, res) {
             month: month,
             shift: normalizedShift,
             quantityLtr: quantityLtr,
-            totalRs: quantityLtr * pricePerLitre,
+            totalRs: todayAmount,
             milkType: update.milkType || 'Majah',
-            createdAt: Timestamp.now(),
+            createdAt: existingAttendance.exists() 
+              ? existingAttendance.data().createdAt 
+              : Timestamp.now(),
             updatedAt: Timestamp.now()
           };
 
           await setDoc(attendanceRef, attendanceData, { merge: true });
+
+          // ✅ INCREMENTAL BILLING: Update monthly total
+          const billingDocId = `${customerId}_${monthKey}`;
+          const billingRef = doc(db, 'billings', billingDocId);
+
+          try {
+            const existingBilling = await getDoc(billingRef);
+
+            if (existingBilling.exists()) {
+              // Update existing billing - add the delta
+              await updateDoc(billingRef, {
+                totalAmountRs: increment(amountDelta),
+                balance: increment(amountDelta), // Also update balance
+                updatedAt: Timestamp.now()
+              });
+
+              console.log(`💳 Updated billing for ${customerId}: +${amountDelta.toFixed(2)} Rs`);
+            } else {
+              // Create new billing document
+              await setDoc(billingRef, {
+                customerId: customerId,
+                month: monthKey,
+                year: year,
+                monthNum: month,
+                totalAmountRs: todayAmount,
+                paidAmountRs: 0,
+                balance: todayAmount,
+                status: 'unpaid',
+                createdAt: Timestamp.now(),
+                updatedAt: Timestamp.now()
+              });
+
+              console.log(`💳 Created new billing for ${customerId}: ${todayAmount.toFixed(2)} Rs`);
+            }
+          } catch (billingError) {
+            console.error(`⚠️ Billing update failed for ${customerId}:`, billingError);
+            // Don't fail the whole operation, just log it
+          }
+
+          console.log(`📝 Saved attendance for customer ${customerId}:`, {
+            id: attendanceId,
+            litres: quantityLtr,
+            amount: todayAmount,
+            delta: amountDelta
+          });
 
           return {
             id: attendanceId,
@@ -806,7 +1356,7 @@ export default async function handler(req, res) {
         })
       );
 
-      console.log(`✅ Saved ${results.length} attendance records`);
+      console.log(`✅ Saved ${results.length} attendance records with incremental billing`);
 
       return res.status(200).json({
         success: true,

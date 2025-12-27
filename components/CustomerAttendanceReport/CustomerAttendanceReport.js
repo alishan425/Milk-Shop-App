@@ -577,92 +577,208 @@ const CustomerAttendanceReport = () => {
     }
   };
 
-  const printSlip = () => {
-    const printWindow = window.open('', '_blank');
-    printWindow.document.write(`
-      <!DOCTYPE html>
-      <html>
-      <head>
-        <title>Customer Attendance Report</title>
-        <style>
-          body { font-family: Arial, sans-serif; margin: 0; padding: 10px; width: 80mm; }
-          .header { text-align: center; margin-bottom: 10px; }
-          .title { font-size: 18px; font-weight: bold; margin-bottom: 5px; }
-          .subtitle { font-size: 14px; margin-bottom: 10px; }
-          .customer-info { margin-bottom: 10px; }
-          .summary { margin: 10px 0; border-top: 1px dashed #000; border-bottom: 1px dashed #000; padding: 5px 0; }
-          .summary div { font-size: 14px; color: #000 !important; font-weight: bold; }
-          .details { margin-top: 10px; }
-          .details-title { font-weight: bold; margin-bottom: 5px; }
-          .details-row { display: flex; justify-content: space-between; border-bottom: 1px dotted #ccc; padding: 2px 0; }
-          .footer { margin-top: 10px; text-align: center; font-size: 12px; }
-          @media print { 
-            body { width: 80mm; }
-            button { display: none; }
-          }
-        </style>
-      </head>
-      <body>
-        <div class="header">
-          <div class="title">M Milk Shop</div>
-          <div class="subtitle">${new Date().toLocaleDateString()}</div>
-        </div>
-        
-        <div class="customer-info">
-          <div><strong>Customer:</strong> ${selectedCustomer.name}</div>
-          <div><strong>Block:</strong> ${selectedCustomer.block}</div>
-          <div><strong>House No:</strong> ${selectedCustomer.houseNo}</div>
-          <div><strong>Interval:</strong> ${fromDate.toLocaleDateString()} to ${toDate.toLocaleDateString()}</div>
-        </div>
+// Replace the printSlip function in CustomerAttendanceReport.jsx
 
-        <div class="summary">
-          <table style="width: 93%; border-collapse: collapse;">
-            <tr>
-              <td><strong>Total Days:</strong></td>
-              <td style="text-align:right; width: 30%;">${reportData.totalDays}</td>
-            </tr>
-            <tr>
-              <td><strong>Present:</strong></td>
-              <td style="text-align:right; width: 60%;">${reportData.presentCount}</td>
-            </tr>
-            <tr>
-              <td><strong>Absent:</strong></td>
-              <td style="text-align:right; width: 60%;">${reportData.absentCount}</td>
-            </tr>
-            <tr>
-              <td><strong>Total Rs:</strong></td>
-              <td style="text-align:right; width: 60%;">Rs ${reportData.dailyRecords.reduce((sum, r) => sum + (r.totalRs || 0), 0).toFixed(2)}</td>
-            </tr>
-          </table>
+const printSlip = () => {
+  const printWindow = window.open('', '_blank');
+  
+  // Calculate total amount
+  const totalAmount = reportData.dailyRecords.reduce((sum, r) => sum + (r.totalRs || 0), 0);
+  
+  printWindow.document.write(`
+    <!DOCTYPE html>
+    <html>
+    <head>
+      <title>Customer Attendance Report</title>
+      <style>
+        body { 
+          font-family: Arial, sans-serif; 
+          margin: 0; 
+          padding: 10px; 
+          width: 80mm; 
+        }
+        .header { 
+          text-align: center; 
+          margin-bottom: 10px;
+          border-bottom: 2px solid #000;
+          padding-bottom: 8px;
+        }
+        .title { 
+          font-size: 20px; 
+          font-weight: bold; 
+          margin-bottom: 3px; 
+        }
+        .subtitle { 
+          font-size: 12px; 
+          color: #666;
+          margin-bottom: 5px; 
+        }
+        .customer-info { 
+          margin: 10px 0;
+          font-size: 13px;
+        }
+        .customer-info div {
+          margin: 3px 0;
+        }
+        .summary { 
+          margin: 12px 0; 
+          border-top: 2px dashed #000; 
+          border-bottom: 2px dashed #000; 
+          padding: 8px 0; 
+        }
+        .summary table {
+          width: 100%;
+          font-size: 13px;
+        }
+        .summary td {
+          padding: 3px 0;
+        }
+        .summary .value {
+          text-align: right;
+          font-weight: bold;
+        }
+        .details { 
+          margin-top: 10px; 
+        }
+        .details-title { 
+          font-weight: bold; 
+          margin-bottom: 5px;
+          font-size: 14px;
+          text-align: center;
+          background: #f0f0f0;
+          padding: 3px;
+        }
+        .details-row { 
+          display: flex; 
+          justify-content: space-between; 
+          border-bottom: 1px dotted #ccc; 
+          padding: 4px 2px;
+          font-size: 12px;
+        }
+        .details-row .date {
+          width: 35%;
+        }
+        .details-row .status {
+          width: 25%;
+          text-align: center;
+        }
+        .details-row .litres {
+          width: 20%;
+          text-align: center;
+        }
+        .details-row .amount {
+          width: 20%;
+          text-align: right;
+        }
+        .present {
+          color: #059669;
+          font-weight: 600;
+        }
+        .absent {
+          color: #dc2626;
+        }
+        .footer { 
+          margin-top: 15px; 
+          text-align: center; 
+          font-size: 11px;
+          font-style: italic;
+          border-top: 1px solid #000;
+          padding-top: 8px;
+        }
+        .total-row {
+          font-weight: bold;
+          margin-top: 8px;
+          padding-top: 8px;
+          border-top: 2px solid #000;
+          font-size: 14px;
+        }
+        @media print { 
+          body { 
+            width: 80mm;
+            -webkit-print-color-adjust: exact;
+            print-color-adjust: exact;
+          }
+          button { display: none; }
+        }
+      </style>
+    </head>
+    <body>
+      <div class="header">
+        <div class="title">M Milk Shop</div>
+        <div class="subtitle">Attendance Report</div>
+        <div class="subtitle">${new Date().toLocaleDateString('en-IN')}</div>
+      </div>
+      
+      <div class="customer-info">
+        <div><strong>Customer:</strong> ${selectedCustomer.name}</div>
+        <div><strong>Block:</strong> ${selectedCustomer.block} | <strong>House:</strong> ${selectedCustomer.houseNo}</div>
+        <div><strong>Period:</strong> ${new Date(fromDate).toLocaleDateString('en-IN')} to ${new Date(toDate).toLocaleDateString('en-IN')}</div>
+      </div>
+
+      <div class="summary">
+        <table>
+          <tr>
+            <td>Total Days:</td>
+            <td class="value">${reportData.totalDays}</td>
+          </tr>
+          <tr>
+            <td>Present Days:</td>
+            <td class="value" style="color: #059669;">${reportData.presentCount}</td>
+          </tr>
+          <tr>
+            <td>Absent Days:</td>
+            <td class="value" style="color: #dc2626;">${reportData.absentCount}</td>
+          </tr>
+          <tr>
+            <td>Attendance %:</td>
+            <td class="value">${reportData.attendancePercentage}%</td>
+          </tr>
+          <tr>
+            <td>Total Litres:</td>
+            <td class="value">${reportData.totalLitres} L</td>
+          </tr>
+        </table>
+      </div>
+      
+      <div class="details">
+        <div class="details-title">Daily Records</div>
+        ${reportData.dailyRecords.map(record => `
+          <div class="details-row">
+            <span class="date">${new Date(record.date).toLocaleDateString('en-IN', { day: '2-digit', month: 'short' })}</span>
+            <span class="status ${record.present ? 'present' : 'absent'}">
+              ${record.present ? '✓ Present' : '✗ Absent'}
+            </span>
+            <span class="litres">${record.litres ? record.litres.toFixed(1) + 'L' : '-'}</span>
+            <span class="amount">Rs ${record.totalRs?.toFixed(2) || '0.00'}</span>
+          </div>
+        `).join('')}
+      </div>
+      
+      <div class="total-row">
+        <div style="display: flex; justify-content: space-between; padding: 0 2px;">
+          <span>TOTAL AMOUNT:</span>
+          <span>Rs ${totalAmount.toFixed(2)}</span>
         </div>
-        
-        <div class="details">
-          <div class="details-title">Daily Records:</div>
-          ${reportData.dailyRecords.map(record => `
-            <div class="details-row">
-              <span>${new Date(record.date).toLocaleDateString()}</span>
-              <span>${record.present ? 'Present' : 'Absent'}</span>
-              <span>${record.litres || 0}L</span>
-              <span>Rs ${record.totalRs?.toFixed(2) || '0.00'}</span>
-            </div>
-          `).join('')}
-        </div>
-        
-        <div class="footer">
-          Thank you!
-        </div>
-        
-        <script>
-          window.onload = function() {
+      </div>
+      
+      <div class="footer">
+        Thank you for your business!<br>
+        Contact: +92 323 550 8867
+      </div>
+      
+      <script>
+        window.onload = function() {
+          setTimeout(function() {
             window.print();
-            setTimeout(() => window.close(), 500);
-          };
-        </script>
-      </body>
-      </html>
-    `);
-    printWindow.document.close();
-  };
+            setTimeout(() => window.close(), 300);
+          }, 200);
+        };
+      </script>
+    </body>
+    </html>
+  `);
+  printWindow.document.close();
+};
 
   // Mobile Customer Card Component
   const CustomerCard = ({ customer }) => (
