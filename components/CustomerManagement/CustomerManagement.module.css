@@ -1,0 +1,291 @@
+/* CustomerManagement.module.css */
+
+.customerPage {
+  padding: 2rem;
+  max-width: 1400px;
+  margin: 0 auto;
+  min-height: 100vh;
+  background: #f8fafc;
+}
+
+.pageTitle {
+  font-size: 2rem;
+  font-weight: 700;
+  color: #1e293b;
+  margin-bottom: 2rem;
+  text-align: center;
+}
+
+.errorMessage {
+  background-color: #fee2e2;
+  color: #dc2626;
+  padding: 1rem;
+  border-radius: 0.5rem;
+  margin-bottom: 1.5rem;
+  border-left: 4px solid #dc2626;
+  font-size: 0.95rem;
+}
+
+/* Filters Section */
+.filtersSection {
+  display: grid;
+  grid-template-columns: 2fr 1fr 1fr;
+  gap: 1rem;
+  margin-bottom: 2rem;
+  background: white;
+  padding: 1.5rem;
+  border-radius: 1rem;
+  box-shadow: 0 1px 3px rgba(0, 0, 0, 0.1);
+}
+
+.searchBar,
+.filterSelect {
+  padding: 0.75rem 1rem;
+  border: 1px solid #e2e8f0;
+  border-radius: 0.5rem;
+  font-size: 1rem;
+  transition: all 0.3s;
+  width: 100%;
+}
+
+.searchBar:focus,
+.filterSelect:focus {
+  outline: none;
+  border-color: #3b82f6;
+  box-shadow: 0 0 0 3px rgba(59, 130, 246, 0.1);
+}
+
+.searchBar::placeholder {
+  color: #94a3b8;
+}
+
+.filterSelect {
+  cursor: pointer;
+  background-color: white;
+}
+
+/* Stats Section */
+.statsSection {
+  display: grid;
+  grid-template-columns: repeat(3, 1fr);
+  gap: 1rem;
+  margin-bottom: 2rem;
+}
+
+.statCard {
+  background: white;
+  padding: 1.5rem;
+  border-radius: 1rem;
+  box-shadow: 0 1px 3px rgba(0, 0, 0, 0.1);
+  text-align: center;
+  transition: transform 0.3s, box-shadow 0.3s;
+}
+
+.statCard:hover {
+  transform: translateY(-5px);
+  box-shadow: 0 4px 12px rgba(0, 0, 0, 0.15);
+}
+
+.statCard h4 {
+  font-size: 0.875rem;
+  color: #64748b;
+  margin: 0 0 0.5rem 0;
+  font-weight: 500;
+  text-transform: uppercase;
+  letter-spacing: 0.5px;
+}
+
+.statCard p {
+  font-size: 2rem;
+  font-weight: 700;
+  color: #1e293b;
+  margin: 0;
+}
+
+/* Add Button */
+.addButton {
+  background: linear-gradient(135deg, #3b82f6 0%, #2563eb 100%);
+  color: white;
+  border: none;
+  padding: 1rem 2rem;
+  border-radius: 0.75rem;
+  font-size: 1rem;
+  font-weight: 600;
+  cursor: pointer;
+  margin-bottom: 2rem;
+  box-shadow: 0 4px 12px rgba(59, 130, 246, 0.3);
+  transition: all 0.3s;
+  display: block;
+  width: 100%;
+  max-width: 300px;
+  margin-left: auto;
+  margin-right: auto;
+}
+
+.addButton:hover:not(:disabled) {
+  transform: translateY(-2px);
+  box-shadow: 0 6px 16px rgba(59, 130, 246, 0.4);
+}
+
+.addButton:disabled {
+  opacity: 0.6;
+  cursor: not-allowed;
+}
+
+/* Loading Spinner */
+.loadingSpinner {
+  text-align: center;
+  padding: 3rem;
+  color: #64748b;
+  font-size: 1.1rem;
+}
+
+/* Tablet Responsiveness (768px - 1024px) */
+@media (max-width: 1024px) {
+  .customerPage {
+    padding: 1.5rem;
+  }
+
+  .pageTitle {
+    font-size: 1.75rem;
+  }
+
+  .filtersSection {
+    grid-template-columns: 1fr;
+    gap: 0.75rem;
+    padding: 1.25rem;
+  }
+
+  .statsSection {
+    grid-template-columns: repeat(3, 1fr);
+    gap: 0.75rem;
+  }
+
+  .statCard {
+    padding: 1.25rem;
+  }
+
+  .statCard h4 {
+    font-size: 0.8rem;
+  }
+
+  .statCard p {
+    font-size: 1.75rem;
+  }
+}
+
+/* Mobile Responsiveness (max 768px) */
+@media (max-width: 768px) {
+  .customerPage {
+    padding: 1rem;
+  }
+
+  .pageTitle {
+    font-size: 1.5rem;
+    margin-bottom: 1.5rem;
+  }
+
+  .filtersSection {
+    grid-template-columns: 1fr;
+    gap: 0.75rem;
+    padding: 1rem;
+    border-radius: 0.75rem;
+  }
+
+  .searchBar,
+  .filterSelect {
+    padding: 0.65rem 0.875rem;
+    font-size: 16px; /* Prevents iOS zoom */
+  }
+
+  .statsSection {
+    grid-template-columns: 1fr;
+    gap: 0.75rem;
+    margin-bottom: 1.5rem;
+  }
+
+  .statCard {
+    padding: 1rem;
+  }
+
+  .statCard h4 {
+    font-size: 0.75rem;
+    margin-bottom: 0.375rem;
+  }
+
+  .statCard p {
+    font-size: 1.5rem;
+  }
+
+  .addButton {
+    padding: 0.875rem 1.5rem;
+    font-size: 0.95rem;
+    margin-bottom: 1.5rem;
+    max-width: 100%;
+  }
+
+  .loadingSpinner {
+    padding: 2rem;
+    font-size: 1rem;
+  }
+
+  .errorMessage {
+    padding: 0.875rem;
+    font-size: 0.9rem;
+    margin-bottom: 1rem;
+  }
+}
+
+/* Small Mobile (max 480px) */
+@media (max-width: 480px) {
+  .customerPage {
+    padding: 0.75rem;
+  }
+
+  .pageTitle {
+    font-size: 1.35rem;
+    margin-bottom: 1.25rem;
+  }
+
+  .filtersSection {
+    padding: 0.875rem;
+    gap: 0.625rem;
+  }
+
+  .searchBar,
+  .filterSelect {
+    padding: 0.6rem 0.75rem;
+  }
+
+  .statsSection {
+    gap: 0.625rem;
+  }
+
+  .statCard {
+    padding: 0.875rem;
+  }
+
+  .statCard h4 {
+    font-size: 0.7rem;
+  }
+
+  .statCard p {
+    font-size: 1.35rem;
+  }
+
+  .addButton {
+    padding: 0.75rem 1.25rem;
+    font-size: 0.9rem;
+  }
+}
+
+/* Landscape mode for phones */
+@media (max-width: 896px) and (orientation: landscape) {
+  .statsSection {
+    grid-template-columns: repeat(3, 1fr);
+  }
+
+  .statCard p {
+    font-size: 1.5rem;
+  }
+}
