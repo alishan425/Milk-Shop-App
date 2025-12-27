@@ -230,7 +230,9 @@ const blocks = [
   'Umar Block'
 ];
 
-const litreOptions = Array.from({ length: 10 }, (_, i) => (i + 1).toString());
+// const litreOptions = Array.from({ length: 10 }, (_, i) => (i + 1).toString());
+
+const litreOptions = Array.from( { length: 20 },  (_, i) => ((i + 1) * 0.5).toString() );
 
 export default function CustomerForm({ customer, onSubmit, onClose }) {
   const [formData, setFormData] = useState({
