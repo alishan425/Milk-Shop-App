@@ -77,7 +77,8 @@
 
 
 // pages/api/milk-prices.js
-import { db } from '../../lib/firebase';
+//import { db } from '../../lib/firebase';
+import { db } from '../../../lib/firebase';
 import { 
   collection, 
   addDoc, 

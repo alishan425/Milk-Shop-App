@@ -1,4 +1,4 @@
-import { PrismaClient } from '@prisma/client';
+import { auth, db } from '../../../lib/firebase';
 import { hash } from 'bcryptjs';
 
 const prisma = new PrismaClient();

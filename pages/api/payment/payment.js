@@ -78,7 +78,7 @@
 
 
 // pages/api/payment.js
-import { db } from '../../lib/firebase';
+import { db } from '../../../lib/firebase';
 import { 
   doc, 
   getDoc, 
