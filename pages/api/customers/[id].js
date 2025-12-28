@@ -1,5 +1,5 @@
 // pages/api/customers/[id].js (GET /api/customers/:id)
-import { db } from '../../../../lib/firebase';
+import { db } from '../../../lib/firebase';
 import { doc, getDoc } from 'firebase/firestore';
 
 export default async function handler(req, res) {
