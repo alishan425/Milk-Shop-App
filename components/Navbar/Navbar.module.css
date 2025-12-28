@@ -30,6 +30,7 @@
   color: inherit;
 }
 
+/* Desktop: Show navLinks as flex */
 .navLinks {
   display: flex;
   gap: 1.5rem;
@@ -96,28 +97,7 @@
   background-color: #c0392b !important;
 }
 
-/* User Info */
-.userInfo {
-  display: flex;
-  flex-direction: column;
-  align-items: flex-end;
-  margin-right: 1rem;
-  padding: 0.5rem 0;
-}
-
-.userName {
-  font-weight: 600;
-  color: #2c3e50;
-  font-size: 0.9rem;
-}
-
-.userRole {
-  font-size: 0.8rem;
-  color: #7f8c8d;
-  font-style: italic;
-}
-
-/* Hamburger Menu */
+/* Hamburger Menu - Hidden on desktop */
 .hamburger {
   display: none;
   flex-direction: column;
@@ -163,11 +143,14 @@
     font-size: 1.2rem;
   }
 
+  /* Show hamburger on mobile */
   .hamburger {
     display: flex;
   }
 
+  /* Hide navLinks by default on mobile */
   .navLinks {
+    display: none;
     position: fixed;
     top: 0;
     right: -100%;
@@ -187,7 +170,9 @@
     overflow-y: auto;
   }
 
+  /* Show navLinks when active */
   .navLinks.active {
+    display: flex;
     right: 0;
   }
 
@@ -216,12 +201,6 @@
     display: none; /* Hide underline on mobile */
   }
 
-  .userInfo {
-    align-items: flex-start;
-    margin: 1rem 1.5rem;
-    padding: 0;
-  }
-
   .logoutButton {
     width: 100% !important;
     text-align: center;
@@ -245,40 +224,5 @@
   .navLinks {
     width: 80%;
     padding-top: 70px;
-  }
-}
-
-
-.navbar {
-  display: flex;
-  justify-content: space-between;
-  align-items: center;
-  padding: 1rem 2rem;
-  background-color: rgba(255, 255, 255, 0.95);
-  box-shadow: 0 2px 10px rgba(0, 0, 0, 0.1);
-  position: fixed;
-  width: 100%;
-  top: 0;
-  z-index: 1000;
-  backdrop-filter: blur(10px);
-}
-
-/* Make sure navLinks are visible on desktop */
-.navLinks {
-  display: flex !important; /* Force display */
-  gap: 1.5rem;
-  align-items: center;
-  visibility: visible !important;
-  opacity: 1 !important;
-}
-
-/* On mobile, they should be hidden by default */
-@media (max-width: 768px) {
-  .navLinks {
-    display: none; /* Hidden by default on mobile */
-  }
-  
-  .navLinks.active {
-    display: flex !important; /* Show when active */
   }
 }
