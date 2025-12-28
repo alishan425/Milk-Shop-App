@@ -324,15 +324,495 @@
 
 
 
-// pages/api/billing/customers.js - UPDATED FOR FLAT STRUCTURE
+// // pages/api/billing/customers.js - UPDATED FOR FLAT STRUCTURE
+// import { db } from '../../../lib/firebase';
+// import { 
+//   collection, 
+//   query, 
+//   where, 
+//   getDocs, 
+//   orderBy,
+//   Timestamp
+// } from 'firebase/firestore';
+
+// export default async function handler(req, res) {
+//   if (req.method !== 'GET') {
+//     return res.status(405).json({ message: 'Method Not Allowed' });
+//   }
+
+//   try {
+//     const { month, block = 'all', search = '' } = req.query;
+
+//     if (!month || !/^\d{4}-\d{2}$/.test(month)) {
+//       return res.status(400).json({ 
+//         message: 'Invalid month format. Use YYYY-MM',
+//         example: '?month=2025-01'
+//       });
+//     }
+
+//     const [year, monthNum] = month.split('-').map(Number);
+//     const startDate = new Date(year, monthNum - 1, 1);
+//     const endDate = new Date(year, monthNum, 0, 23, 59, 59, 999);
+    
+//     const startTimestamp = Timestamp.fromDate(startDate);
+//     const endTimestamp = Timestamp.fromDate(endDate);
+
+//     console.log('📅 Fetching billing for:', { month, year, monthNum });
+
+//     // Build customer query
+//     let customerConditions = [where('isActive', '==', true)];
+    
+//     if (block !== 'all') {
+//       customerConditions.push(where('block', '==', block));
+//     }
+
+//     // Fetch customers
+//     const customersQuery = query(
+//       collection(db, 'customers'),
+//       ...customerConditions,
+//       orderBy('block', 'asc'),
+//       orderBy('houseNo', 'asc')
+//     );
+    
+//     const customersSnapshot = await getDocs(customersQuery);
+
+//     // Fetch ALL attendance for this month from flat collection
+//     const attendanceQuery = query(
+//       collection(db, 'attendances'),
+//       where('year', '==', year),
+//       where('month', '==', monthNum)
+//     );
+
+//     const attendanceSnapshot = await getDocs(attendanceQuery);
+
+//     // Group attendance by customerId
+//     const attendanceByCustomer = {};
+//     attendanceSnapshot.forEach((docSnap) => {
+//       const data = docSnap.data();
+//       const customerId = data.customerId;
+      
+//       if (!attendanceByCustomer[customerId]) {
+//         attendanceByCustomer[customerId] = [];
+//       }
+      
+//       attendanceByCustomer[customerId].push({
+//         id: docSnap.id,
+//         ...data,
+//         date: data.date?.toDate ? data.date.toDate() : new Date(data.date)
+//       });
+//     });
+
+//     console.log(`✅ Found ${Object.keys(attendanceByCustomer).length} customers with attendance`);
+
+//     // Fetch billing records
+//     const billingQuery = query(
+//       collection(db, 'billings'),
+//       where('month', '==', month)
+//     );
+//     const billingSnapshot = await getDocs(billingQuery);
+
+//     // Group billing by customerId
+//     const billingByCustomer = {};
+//     billingSnapshot.forEach((docSnap) => {
+//       const data = docSnap.data();
+//       billingByCustomer[data.customerId] = {
+//         id: docSnap.id,
+//         ...data
+//       };
+//     });
+
+//     // Transform customer data
+//     const transformedCustomers = [];
+    
+//     customersSnapshot.forEach((docSnap) => {
+//       const customer = docSnap.data();
+//       const customerId = docSnap.id;
+      
+//       // Apply search filter
+//       if (search) {
+//         const searchLower = search.toLowerCase();
+//         const nameMatch = customer.name?.toLowerCase().includes(searchLower);
+//         const houseNoMatch = customer.houseNo?.toLowerCase().includes(searchLower);
+        
+//         if (!nameMatch && !houseNoMatch) return;
+//       }
+
+//       const attendances = attendanceByCustomer[customerId] || [];
+//       const billing = billingByCustomer[customerId] || {};
+      
+//       // Calculate totals
+//       const totalAmount = attendances.reduce((sum, att) => sum + (att.totalRs || 0), 0);
+//       const paidAmount = billing.paidAmountRs || 0;
+//       const balance = totalAmount - paidAmount;
+
+//       // Determine payment status
+//       let paymentStatus = 'unpaid';
+//       if (paidAmount >= totalAmount && totalAmount > 0) {
+//         paymentStatus = 'paid';
+//       } else if (paidAmount > 0) {
+//         paymentStatus = 'partial';
+//       }
+
+//       transformedCustomers.push({
+//         id: customerId,
+//         name: customer.name,
+//         houseNo: customer.houseNo,
+//         block: customer.block,
+//         contact: customer.contact,
+//         milkType: customer.milkType,
+//         shift: customer.shift,
+//         totalAmount,
+//         paidAmount,
+//         balance,
+//         paymentStatus,
+//         attendanceCount: attendances.length,
+//         lastPaymentDate: billing.lastPaymentDate || null,
+//         receiptId: billing.receiptId || null,
+//         days: attendances.map(att => ({
+//           date: att.date,
+//           litres: att.quantityLtr,
+//           amount: att.totalRs,
+//           shift: att.shift
+//         })),
+//         billingId: billing.id || null
+//       });
+//     });
+
+//     console.log(`✅ Returning ${transformedCustomers.length} customers`);
+//     return res.status(200).json(transformedCustomers);
+    
+//   } catch (error) {
+//     console.error('❌ Error in /api/billing/customers:', error);
+    
+//     if (error.code === 'failed-precondition') {
+//       return res.status(500).json({ 
+//         message: 'Database index required',
+//         error: 'Index missing for query'
+//       });
+//     }
+    
+//     return res.status(500).json({ 
+//       message: 'Internal Server Error',
+//       error: process.env.NODE_ENV === 'development' ? error.message : 'Try again later'
+//     });
+//   }
+// }
+
+
+
+
+
+
+// // pages/api/billing/customers.js 
+// import { db } from '../../../lib/firebase';
+// import { 
+//   collection, 
+//   query, 
+//   where, 
+//   getDocs, 
+//   orderBy
+// } from 'firebase/firestore';
+
+// export default async function handler(req, res) {
+//   if (req.method !== 'GET') {
+//     return res.status(405).json({ message: 'Method Not Allowed' });
+//   }
+
+//   try {
+//     const { month, block = 'all', search = '' } = req.query;
+
+//     if (!month || !/^\d{4}-\d{2}$/.test(month)) {
+//       return res.status(400).json({ 
+//         message: 'Invalid month format. Use YYYY-MM',
+//         example: '?month=2025-12'
+//       });
+//     }
+
+//     const [year, monthNum] = month.split('-').map(Number);
+
+//     console.log('📅 Fetching billing for:', { month, year, monthNum, block, search });
+
+//     // Build customer query
+//     let customerConditions = [where('isActive', '==', true)];
+    
+//     if (block !== 'all') {
+//       customerConditions.push(where('block', '==', block));
+//     }
+
+//     // Fetch customers
+//     const customersQuery = query(
+//       collection(db, 'customers'),
+//       ...customerConditions,
+//       orderBy('block', 'asc'),
+//       orderBy('houseNo', 'asc')
+//     );
+    
+//     const customersSnapshot = await getDocs(customersQuery);
+
+//     // Fetch ALL attendance for this month from flat collection (requires index on year+month)
+//     const attendanceQuery = query(
+//       collection(db, 'attendances'),
+//       where('year', '==', year),
+//       where('month', '==', monthNum)
+//     );
+
+//     const attendanceSnapshot = await getDocs(attendanceQuery);
+
+//     // Group attendance by customerId
+//     const attendanceByCustomer = {};
+//     attendanceSnapshot.forEach((docSnap) => {
+//       const data = docSnap.data();
+//       const customerId = data.customerId;
+      
+//       if (!attendanceByCustomer[customerId]) {
+//         attendanceByCustomer[customerId] = [];
+//       }
+      
+//       attendanceByCustomer[customerId].push({
+//         id: docSnap.id,
+//         ...data,
+//         date: data.date?.toDate ? data.date.toDate() : new Date(data.date)
+//       });
+//     });
+
+//     console.log(`✅ Found ${Object.keys(attendanceByCustomer).length} customers with attendance`);
+
+//     // Fetch billing records for month from flat collection
+//     const billingQuery = query(
+//       collection(db, 'billings'),
+//       where('month', '==', month)
+//     );
+//     const billingSnapshot = await getDocs(billingQuery);
+
+//     // Group billing by customerId
+//     const billingByCustomer = {};
+//     billingSnapshot.forEach((docSnap) => {
+//       const data = docSnap.data();
+//       billingByCustomer[data.customerId] = {
+//         id: docSnap.id,
+//         ...data
+//       };
+//     });
+
+//     // Transform customer data
+//     const transformedCustomers = [];
+    
+//     customersSnapshot.forEach((docSnap) => {
+//       const customer = docSnap.data();
+//       const customerId = docSnap.id;
+      
+//       // Apply search filter
+//       if (search) {
+//         const searchLower = search.toLowerCase();
+//         const nameMatch = customer.name?.toLowerCase().includes(searchLower);
+//         const houseNoMatch = customer.houseNo?.toString().toLowerCase().includes(searchLower);
+        
+//         if (!nameMatch && !houseNoMatch) return;
+//       }
+
+//       const attendances = attendanceByCustomer[customerId] || [];
+//       const billing = billingByCustomer[customerId] || {};
+      
+//       // Calculate totals
+//       const totalAmount = attendances.reduce((sum, att) => sum + (att.totalRs || 0), 0);
+//       const paidAmount = billing.paidAmountRs || 0;
+//       const balance = totalAmount - paidAmount;
+
+//       // Determine payment status
+//       let paymentStatus = 'unpaid';
+//       if (paidAmount >= totalAmount && totalAmount > 0) {
+//         paymentStatus = 'paid';
+//       } else if (paidAmount > 0) {
+//         paymentStatus = 'partial';
+//       }
+
+//       transformedCustomers.push({
+//         id: customerId,
+//         name: customer.name,
+//         houseNo: customer.houseNo,
+//         block: customer.block,
+//         contact: customer.contact,
+//         milkType: customer.milkType,
+//         shift: customer.shift,
+//         totalAmount,
+//         paidAmount,
+//         balance,
+//         paymentStatus,
+//         attendanceCount: attendances.length,
+//         lastPaymentDate: billing.lastPaymentDate || null,
+//         receiptId: billing.receiptId || null,
+//         days: attendances.map(att => ({
+//           date: att.date.toISOString().split('T')[0],
+//           litres: att.quantityLtr,
+//           amount: att.totalRs,
+//           shift: att.shift
+//         })),
+//         billingId: billing.id || null
+//       });
+//     });
+
+//     console.log(`✅ Returning ${transformedCustomers.length} customers`);
+//     return res.status(200).json(transformedCustomers);
+    
+//   } catch (error) {
+//     console.error('❌ Error in /api/billing/customers:', error);
+    
+//     if (error.code === 'failed-precondition') {
+//       return res.status(500).json({ 
+//         message: 'Database index required - create composite index on attendances (year, month)',
+//         error: 'Index missing for query'
+//       });
+//     }
+    
+//     return res.status(500).json({ 
+//       message: 'Internal Server Error',
+//       error: process.env.NODE_ENV === 'development' ? error.message : 'Try again later'
+//     });
+//   }
+// }
+
+
+
+
+
+
+
+
+
+
+
+// pages/api/billing/customers.js 
+// import { db } from '../../../lib/firebase';
+// import { 
+//   collection, 
+//   query, 
+//   where, 
+//   getDocs, 
+//   orderBy
+// } from 'firebase/firestore';
+
+// export default async function handler(req, res) {
+//   if (req.method !== 'GET') {
+//     return res.status(405).json({ message: 'Method Not Allowed' });
+//   }
+
+//   try {
+//     const { block = 'all', search = '' } = req.query;
+
+//     console.log('📅 Fetching lifetime billing for:', { block, search });
+
+//     // Build customer query
+//     let customerConditions = [where('isActive', '==', true)];
+    
+//     if (block !== 'all') {
+//       customerConditions.push(where('block', '==', block));
+//     }
+
+//     // Fetch customers
+//     const customersQuery = query(
+//       collection(db, 'customers'),
+//       ...customerConditions,
+//       orderBy('block', 'asc'),
+//       orderBy('houseNo', 'asc')
+//     );
+    
+//     const customersSnapshot = await getDocs(customersQuery);
+
+//     // Fetch ALL billings (flat collection, no month filter for lifetime)
+//     const billingQuery = query(collection(db, 'billings'));
+//     const billingSnapshot = await getDocs(billingQuery);
+
+//     // Group billing by customerId for lifetime totals
+//     const billingByCustomer = {};
+//     billingSnapshot.forEach((docSnap) => {
+//       const data = docSnap.data();
+//       const customerId = data.customerId;
+      
+//       if (!billingByCustomer[customerId]) {
+//         billingByCustomer[customerId] = {
+//           totalAmountRs: 0,
+//           paidAmountRs: 0,
+//           balance: 0,
+//           count: 0 // number of months
+//         };
+//       }
+      
+//       billingByCustomer[customerId].totalAmountRs += data.totalAmountRs || 0;
+//       billingByCustomer[customerId].paidAmountRs += data.paidAmountRs || 0;
+//       billingByCustomer[customerId].balance += data.balance || 0;
+//       billingByCustomer[customerId].count += 1;
+//     });
+
+//     console.log(`✅ Found ${Object.keys(billingByCustomer).length} customers with billing history`);
+
+//     // Transform customer data
+//     const transformedCustomers = [];
+    
+//     customersSnapshot.forEach((docSnap) => {
+//       const customer = docSnap.data();
+//       const customerId = docSnap.id;
+      
+//       // Apply search filter
+//       if (search) {
+//         const searchLower = search.toLowerCase();
+//         const nameMatch = customer.name?.toLowerCase().includes(searchLower);
+//         const houseNoMatch = customer.houseNo?.toString().toLowerCase().includes(searchLower);
+        
+//         if (!nameMatch && !houseNoMatch) return;
+//       }
+
+//       const lifetimeBilling = billingByCustomer[customerId] || {
+//         totalAmountRs: 0,
+//         paidAmountRs: 0,
+//         balance: 0,
+//         count: 0
+//       };
+      
+//       // Determine lifetime payment status
+//       let paymentStatus = 'unpaid';
+//       if (lifetimeBilling.balance <= 0 && lifetimeBilling.totalAmountRs > 0) {
+//         paymentStatus = 'paid';
+//       } else if (lifetimeBilling.paidAmountRs > 0) {
+//         paymentStatus = 'partial';
+//       }
+
+//       transformedCustomers.push({
+//         id: customerId,
+//         name: customer.name,
+//         houseNo: customer.houseNo,
+//         block: customer.block,
+//         contact: customer.contact,
+//         milkType: customer.milkType,
+//         shift: customer.shift,
+//         totalAmount: lifetimeBilling.totalAmountRs, // Lifetime total billed
+//         paidAmount: lifetimeBilling.paidAmountRs,   // Lifetime total paid
+//         balance: lifetimeBilling.balance,           // Lifetime total due
+//         paymentStatus,
+//         billingMonthsCount: lifetimeBilling.count
+//       });
+//     });
+
+//     console.log(`✅ Returning ${transformedCustomers.length} customers with lifetime totals`);
+//     return res.status(200).json(transformedCustomers);
+    
+//   } catch (error) {
+//     console.error('❌ Error in /api/billing/customers:', error);
+//     return res.status(500).json({ 
+//       message: 'Internal Server Error',
+//       error: process.env.NODE_ENV === 'development' ? error.message : 'Try again later'
+//     });
+//   }
+// }
+
+
+// pages/api/billing/customers.js 
 import { db } from '../../../lib/firebase';
 import { 
   collection, 
   query, 
   where, 
   getDocs, 
-  orderBy,
-  Timestamp
+  orderBy
 } from 'firebase/firestore';
 
 export default async function handler(req, res) {
@@ -341,85 +821,45 @@ export default async function handler(req, res) {
   }
 
   try {
-    const { month, block = 'all', search = '' } = req.query;
+    const { block = 'all', search = '' } = req.query;
 
-    if (!month || !/^\d{4}-\d{2}$/.test(month)) {
-      return res.status(400).json({ 
-        message: 'Invalid month format. Use YYYY-MM',
-        example: '?month=2025-01'
-      });
-    }
+    console.log('📅 Fetching lifetime billing for all customers (active + inactive with dues):', { block, search });
 
-    const [year, monthNum] = month.split('-').map(Number);
-    const startDate = new Date(year, monthNum - 1, 1);
-    const endDate = new Date(year, monthNum, 0, 23, 59, 59, 999);
-    
-    const startTimestamp = Timestamp.fromDate(startDate);
-    const endTimestamp = Timestamp.fromDate(endDate);
-
-    console.log('📅 Fetching billing for:', { month, year, monthNum });
-
-    // Build customer query
-    let customerConditions = [where('isActive', '==', true)];
-    
-    if (block !== 'all') {
-      customerConditions.push(where('block', '==', block));
-    }
-
-    // Fetch customers
+    // Fetch ALL customers (active + inactive, no filter)
     const customersQuery = query(
       collection(db, 'customers'),
-      ...customerConditions,
       orderBy('block', 'asc'),
       orderBy('houseNo', 'asc')
     );
     
     const customersSnapshot = await getDocs(customersQuery);
 
-    // Fetch ALL attendance for this month from flat collection
-    const attendanceQuery = query(
-      collection(db, 'attendances'),
-      where('year', '==', year),
-      where('month', '==', monthNum)
-    );
-
-    const attendanceSnapshot = await getDocs(attendanceQuery);
-
-    // Group attendance by customerId
-    const attendanceByCustomer = {};
-    attendanceSnapshot.forEach((docSnap) => {
-      const data = docSnap.data();
-      const customerId = data.customerId;
-      
-      if (!attendanceByCustomer[customerId]) {
-        attendanceByCustomer[customerId] = [];
-      }
-      
-      attendanceByCustomer[customerId].push({
-        id: docSnap.id,
-        ...data,
-        date: data.date?.toDate ? data.date.toDate() : new Date(data.date)
-      });
-    });
-
-    console.log(`✅ Found ${Object.keys(attendanceByCustomer).length} customers with attendance`);
-
-    // Fetch billing records
-    const billingQuery = query(
-      collection(db, 'billings'),
-      where('month', '==', month)
-    );
+    // Fetch ALL billings (flat collection, no month filter for lifetime)
+    const billingQuery = query(collection(db, 'billings'));
     const billingSnapshot = await getDocs(billingQuery);
 
-    // Group billing by customerId
+    // Group billing by customerId for lifetime totals
     const billingByCustomer = {};
     billingSnapshot.forEach((docSnap) => {
       const data = docSnap.data();
-      billingByCustomer[data.customerId] = {
-        id: docSnap.id,
-        ...data
-      };
+      const customerId = data.customerId;
+      
+      if (!billingByCustomer[customerId]) {
+        billingByCustomer[customerId] = {
+          totalAmountRs: 0,
+          paidAmountRs: 0,
+          balance: 0,
+          count: 0 // number of months
+        };
+      }
+      
+      billingByCustomer[customerId].totalAmountRs += data.totalAmountRs || 0;
+      billingByCustomer[customerId].paidAmountRs += data.paidAmountRs || 0;
+      billingByCustomer[customerId].balance += data.balance || 0;
+      billingByCustomer[customerId].count += 1;
     });
+
+    console.log(`✅ Found ${Object.keys(billingByCustomer).length} customers with billing history`);
 
     // Transform customer data
     const transformedCustomers = [];
@@ -432,25 +872,31 @@ export default async function handler(req, res) {
       if (search) {
         const searchLower = search.toLowerCase();
         const nameMatch = customer.name?.toLowerCase().includes(searchLower);
-        const houseNoMatch = customer.houseNo?.toLowerCase().includes(searchLower);
+        const houseNoMatch = customer.houseNo?.toString().toLowerCase().includes(searchLower);
         
         if (!nameMatch && !houseNoMatch) return;
       }
 
-      const attendances = attendanceByCustomer[customerId] || [];
-      const billing = billingByCustomer[customerId] || {};
+      const lifetimeBilling = billingByCustomer[customerId] || {
+        totalAmountRs: 0,
+        paidAmountRs: 0,
+        balance: 0,
+        count: 0
+      };
       
-      // Calculate totals
-      const totalAmount = attendances.reduce((sum, att) => sum + (att.totalRs || 0), 0);
-      const paidAmount = billing.paidAmountRs || 0;
-      const balance = totalAmount - paidAmount;
-
-      // Determine payment status
+      // Determine lifetime payment status
       let paymentStatus = 'unpaid';
-      if (paidAmount >= totalAmount && totalAmount > 0) {
+      if (lifetimeBilling.balance <= 0 && lifetimeBilling.totalAmountRs > 0) {
         paymentStatus = 'paid';
-      } else if (paidAmount > 0) {
+      } else if (lifetimeBilling.paidAmountRs > 0) {
         paymentStatus = 'partial';
+      }
+
+      // Include if active OR (inactive and has pending balance)
+      const hasPendingBalance = lifetimeBilling.balance > 0;
+      const isActive = customer.isActive === true;
+      if (!isActive && !hasPendingBalance) {
+        return; // Skip inactive with zero balance
       }
 
       transformedCustomers.push({
@@ -461,36 +907,27 @@ export default async function handler(req, res) {
         contact: customer.contact,
         milkType: customer.milkType,
         shift: customer.shift,
-        totalAmount,
-        paidAmount,
-        balance,
+        totalAmount: lifetimeBilling.totalAmountRs, // Lifetime total billed
+        paidAmount: lifetimeBilling.paidAmountRs,   // Lifetime total paid
+        balance: lifetimeBilling.balance,           // Lifetime total due
         paymentStatus,
-        attendanceCount: attendances.length,
-        lastPaymentDate: billing.lastPaymentDate || null,
-        receiptId: billing.receiptId || null,
-        days: attendances.map(att => ({
-          date: att.date,
-          litres: att.quantityLtr,
-          amount: att.totalRs,
-          shift: att.shift
-        })),
-        billingId: billing.id || null
+        billingMonthsCount: lifetimeBilling.count,
+        isActive, // NEW: Expose for UI if needed (e.g., badge for inactive)
+        hasPendingBalance // NEW: For UI highlighting
       });
     });
 
-    console.log(`✅ Returning ${transformedCustomers.length} customers`);
-    return res.status(200).json(transformedCustomers);
+    // Apply block filter post-transformation (server-side for efficiency)
+    let finalCustomers = transformedCustomers;
+    if (block !== 'all') {
+      finalCustomers = finalCustomers.filter(c => c.block === block);
+    }
+
+    console.log(`✅ Returning ${finalCustomers.length} customers (active + inactive with dues)`);
+    return res.status(200).json(finalCustomers);
     
   } catch (error) {
     console.error('❌ Error in /api/billing/customers:', error);
-    
-    if (error.code === 'failed-precondition') {
-      return res.status(500).json({ 
-        message: 'Database index required',
-        error: 'Index missing for query'
-      });
-    }
-    
     return res.status(500).json({ 
       message: 'Internal Server Error',
       error: process.env.NODE_ENV === 'development' ? error.message : 'Try again later'

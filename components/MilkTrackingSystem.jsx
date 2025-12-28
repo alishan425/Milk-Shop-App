@@ -1573,7 +1573,6 @@
 
 
 
-
 import { useState, useEffect } from 'react';
 import { motion, AnimatePresence } from 'framer-motion';
 import DatePicker from 'react-datepicker';
@@ -1625,9 +1624,9 @@ const MilkTrackingSystem = () => {
           shift
         }
       });
-     
+      
       setCustomers(response.data);
-     
+      
       const uniqueMilkTypes = [...new Set(response.data.map(c => c.milkType))];
       setMilkTypes(uniqueMilkTypes);
     } catch (error) {
@@ -1647,14 +1646,14 @@ const MilkTrackingSystem = () => {
           milkType: selectedMilkType
         }
       });
-     
+      
       const transformedData = response.data.map(item => ({
         customer: item.customer,
         attendance: item.attendance,
         recordId: item.recordId,
         originalLitres: item.attendance.litres
       }));
-     
+      
       setAttendance(transformedData);
     } catch (error) {
       console.error('Error fetching attendance:', error);
@@ -1663,14 +1662,13 @@ const MilkTrackingSystem = () => {
     }
   };
 
-  // ✅ FIX: Use correct customer ID field
   const handleQuantityChange = (customerId, newLitres) => {
     console.log('🔢 Quantity change:', { customerId, newLitres });
-   
+    
     setAttendance(prev =>
       prev.map(item => {
         const itemId = item.customer.id || item.customer._id;
-       
+        
         if (itemId === customerId) {
           return {
             ...item,
@@ -1685,14 +1683,13 @@ const MilkTrackingSystem = () => {
     );
   };
 
-  // ✅ FIX: Use correct customer ID field
   const handleStatusToggle = (customerId) => {
     console.log('🔘 Status toggle:', { customerId });
-   
+    
     setAttendance(prev =>
       prev.map(item => {
         const itemId = item.customer.id || item.customer._id;
-       
+        
         if (itemId === customerId) {
           const newStatus = !item.attendance.present;
           return {
@@ -1708,28 +1705,26 @@ const MilkTrackingSystem = () => {
     );
   };
 
-  // ✅ FIX: Proper customer ID extraction and incremental billing
   const handleSave = async () => {
     setIsSaving(true);
     try {
       const dateStr = selectedDate.toLocaleDateString('en-CA');
-     
-      // Map attendance to updates with correct customer ID
+      
       const updates = attendance.map(item => {
         const customerId = item.customer.id || item.customer._id;
-       
+        
         console.log('📦 Preparing update for customer:', {
           name: item.customer.name,
           id: customerId,
           litres: item.attendance.litres,
           present: item.attendance.present
         });
-       
+        
         if (!customerId) {
           console.error('❌ Missing customer ID for:', item.customer);
           throw new Error(`Customer ${item.customer.name} has no ID`);
         }
-       
+        
         return {
           customerId: customerId,
           _id: customerId,
@@ -1740,7 +1735,7 @@ const MilkTrackingSystem = () => {
       });
       console.log('📤 Sending updates:', updates.length, 'records');
       const normalizedShift = shift.charAt(0).toUpperCase() + shift.slice(1).toLowerCase();
-      // ✅ NEW: Save attendance with incremental billing
+      
       await axios.post('/api/attendance/date', {
         date: dateStr,
         updates,
@@ -1771,10 +1766,9 @@ const MilkTrackingSystem = () => {
   const totalLitres = attendance.reduce((sum, item) => sum + (item.attendance.present ? item.attendance.litres : 0), 0);
   const presentCustomers = attendance.filter(item => item.attendance.present).length;
 
-  // Mobile Customer Card Component
   const CustomerCard = ({ customer, attendanceRecord, index }) => {
-    const customerId = customer.id || customer._id; // ✅ FIX
-   
+    const customerId = customer.id || customer._id;
+    
     return (
       <motion.div
         initial={{ opacity: 0, y: 10 }}
@@ -1841,6 +1835,70 @@ const MilkTrackingSystem = () => {
 
   return (
     <div className="min-h-screen bg-gray-50 p-3 sm:p-4 md:p-8 pt-20 md:pt-24">
+      {/* ✅ ADD: Custom DatePicker Styling for Mobile */}
+      <style jsx global>{`
+        /* Mobile-responsive DatePicker fixes */
+        @media (max-width: 768px) {
+          .react-datepicker-popper {
+            position: fixed !important;
+            left: 50% !important;
+            top: 50% !important;
+            transform: translate(-50%, -50%) !important;
+            z-index: 9999 !important;
+            width: 90vw !important;
+            max-width: 350px !important;
+          }
+          
+          .react-datepicker {
+            width: 100% !important;
+            font-size: 0.9rem !important;
+          }
+          
+          .react-datepicker__month-container {
+            width: 100% !important;
+          }
+          
+          .react-datepicker__header {
+            padding-top: 12px !important;
+          }
+          
+          .react-datepicker__day-name,
+          .react-datepicker__day {
+            width: 2.2rem !important;
+            line-height: 2.2rem !important;
+            margin: 0.2rem !important;
+          }
+          
+          .react-datepicker__current-month {
+            font-size: 1rem !important;
+          }
+          
+          .react-datepicker__navigation {
+            top: 16px !important;
+          }
+          
+          /* Dark overlay for mobile */
+          .react-datepicker-popper[data-placement^="bottom"]::before,
+          .react-datepicker-popper[data-placement^="top"]::before {
+            content: '';
+            position: fixed;
+            top: 0;
+            left: 0;
+            right: 0;
+            bottom: 0;
+            background: rgba(0, 0, 0, 0.5);
+            z-index: -1;
+          }
+        }
+        
+        /* Desktop styles */
+        @media (min-width: 769px) {
+          .react-datepicker-popper {
+            z-index: 50 !important;
+          }
+        }
+      `}</style>
+
       <motion.div
         initial={{ opacity: 0, y: -20 }}
         animate={{ opacity: 1, y: 0 }}
@@ -1850,7 +1908,7 @@ const MilkTrackingSystem = () => {
           <h1 className="text-xl sm:text-2xl md:text-3xl font-bold text-gray-800 mb-4">
             Milk Delivery Tracking
           </h1>
-         
+          
           <div className="grid grid-cols-1 sm:grid-cols-2 gap-3 mb-4">
             <div>
               <label className="block text-sm font-medium text-gray-700 mb-1">Date</label>
@@ -1858,11 +1916,14 @@ const MilkTrackingSystem = () => {
                 selected={selectedDate}
                 onChange={date => setSelectedDate(date)}
                 maxDate={new Date()}
-                className="w-full p-2.5 border border-gray-400 rounded-lg shadow-sm text-base bg-white text-gray-900 focus:border-blue-500 focus:ring-1 focus:ring-blue-500 focus:outline-none"
+                className="w-full p-2.5 border border-gray-300 rounded-lg shadow-sm text-base"
                 dateFormat="dd/MM/yyyy"
+                popperClassName="mobile-responsive-datepicker"
+                popperPlacement="auto"
+                showPopperArrow={false}
               />
             </div>
-           
+            
             <div>
               <label className="block text-sm font-medium text-gray-700 mb-1">Shift</label>
               <div className="grid grid-cols-2 gap-2">
@@ -1901,7 +1962,7 @@ const MilkTrackingSystem = () => {
             <select
               value={selectedBlock}
               onChange={(e) => setSelectedBlock(e.target.value)}
-              className="w-full p-2.5 border border-gray-400 rounded-lg shadow-sm bg-white text-gray-900 text-base focus:border-blue-500 focus:ring-1 focus:ring-blue-500 focus:outline-none"
+              className="w-full p-2.5 border border-gray-300 rounded-lg shadow-sm bg-white text-base"
             >
               <option value="all">All Blocks</option>
               {blocks.map(block => (
@@ -1909,13 +1970,13 @@ const MilkTrackingSystem = () => {
               ))}
             </select>
           </div>
-         
+          
           <div>
             <label className="block text-sm font-medium text-gray-700 mb-1">Milk Type</label>
             <select
               value={selectedMilkType}
               onChange={(e) => setSelectedMilkType(e.target.value)}
-              className="w-full p-2.5 border border-gray-400 rounded-lg shadow-sm bg-white text-gray-900 text-base focus:border-blue-500 focus:ring-1 focus:ring-blue-500 focus:outline-none"
+              className="w-full p-2.5 border border-gray-300 rounded-lg shadow-sm bg-white text-base"
             >
               <option value="all">All Types</option>
               {milkTypes.map(type => (
@@ -1931,7 +1992,7 @@ const MilkTrackingSystem = () => {
                 placeholder="Name or House No"
                 value={searchTerm}
                 onChange={(e) => setSearchTerm(e.target.value)}
-                className="w-full p-2.5 pl-10 border border-gray-400 rounded-lg shadow-sm text-base bg-white text-gray-900 focus:border-blue-500 focus:ring-1 focus:ring-blue-500 focus:outline-none"
+                className="w-full p-2.5 pl-10 border border-gray-300 rounded-lg shadow-sm text-base"
               />
               <div className="absolute inset-y-0 left-0 pl-3 flex items-center pointer-events-none">
                 <svg className="h-5 w-5 text-gray-400" xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24" stroke="currentColor">
@@ -2131,6 +2192,3 @@ const MilkTrackingSystem = () => {
 };
 
 export default MilkTrackingSystem;
-
-
-
