@@ -1620,7 +1620,7 @@ const BillingSummary = ({ billing, className = '' }) => (
     className={`bg-gradient-to-r from-blue-50 to-indigo-50 rounded-xl p-3 sm:p-4 shadow-sm border border-blue-100 ${className}`}
   >
     <h3 className="text-sm sm:text-base font-semibold text-blue-800 mb-2 sm:mb-3 border-b pb-1.5 sm:pb-2 border-blue-200">
-      Lifetime Billing Summary
+     Billing Summary
     </h3>
     <div className="space-y-1.5 sm:space-y-2 text-xs sm:text-sm">
       <div className="flex justify-between items-center">
