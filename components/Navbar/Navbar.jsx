@@ -74,6 +74,9 @@
 //   );
 // }
 
+
+
+
 import Link from 'next/link';
 import { useRouter } from 'next/router';
 import { useEffect, useState } from 'react';
@@ -209,6 +212,14 @@ export default function Navbar({ onLoginClick }) {
               >
                 Single Report
               </Link>
+<Link 
+  href="/admin/additional-items" 
+  onClick={handleLinkClick}
+  className={`${styles.navLink} ${isActive('/admin/additional-items') ? styles.activeLink : ''}`}
+>
+  Additional Items
+</Link>
+
               <Link 
                 href="/admin/batch-report" 
                 onClick={handleLinkClick}

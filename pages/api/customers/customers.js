@@ -1,96 +1,54 @@
-// // import prisma from '../../lib/prisma';
+// // pages/api/customers/[id].js
 
-// // export default async function handler(req, res) {
-// //   switch (req.method) {
-// //     /* ---------- GET ---------- */
-// //     case 'GET':
-// //       try {
-// //         const customers = await prisma.customer.findMany();
-// //         return res.status(200).json(customers);
-// //       } catch (err) {
-// //         console.error('GET error:', err);
-// //         return res.status(500).json({ error: 'Failed to fetch customers' });
-// //       }
-
-// //     /* ---------- POST ---------- */
-// //     case 'POST':
-// //       try {
-// //         const {
-// //           name,
-// //           contact,
-// //           houseNo,
-// //           block,
-// //           milkType,
-// //           shift,
-// //           litres,
-// //         } = req.body;
-
-// //         const created = await prisma.customer.create({
-// //           data: {
-// //             name,
-// //             contact,
-// //             houseNo,
-// //             block,
-// //             milkType,
-// //             shift,
-// //             litres: parseInt(litres, 10),  // ensure Int
-// //             isActive: true,
-// //           },
-// //         });
-// //         return res.status(201).json(created);
-// //       } catch (err) {
-// //         console.error('POST error:', err);
-// //         return res.status(500).json({ error: 'Failed to create customer' });
-// //       }
-
-// //     /* ---------- PUT ---------- */
-// //     case 'PUT':
-// //       try {
-// //         const { id, litres, ...rest } = req.body;
-// //         const updated = await prisma.customer.update({
-// //           where: { id: Number(id) },
-// //           data: {
-// //             ...rest,
-// //             ...(litres !== undefined && { litres: parseInt(litres, 10) }),
-// //           },
-// //         });
-// //         return res.status(200).json(updated);
-// //       } catch (err) {
-// //         console.error('PUT error:', err);
-// //         return res.status(500).json({ error: 'Failed to update customer' });
-// //       }
-
-// //     /* ---------- DELETE ---------- */
-// //     case 'DELETE':
-// //       try {
-// //         const { id } = req.query;
-// //         if (!id) return res.status(400).json({ error: 'Missing id' });
-
-// //         await prisma.customer.delete({
-// //           where: { id: Number(id) },
-// //         });
-// //         return res.status(200).json({ success: true });
-// //       } catch (err) {
-// //         console.error('DELETE error:', err);
-// //         return res.status(500).json({ error: 'Failed to delete customer' });
-// //       }
-
-// //     default:
-// //       res.setHeader('Allow', ['GET', 'POST', 'PUT', 'DELETE']);
-// //       return res.status(405).end(`Method ${req.method} Not Allowed`);
-// //   }
-// // }
-
-
-// import prisma from '../../lib/prisma';
+// import { db } from '../../../lib/firebase';
+// import { 
+//   collection, 
+//   doc, 
+//   getDoc, 
+//   getDocs, 
+//   addDoc, 
+//   updateDoc, 
+//   deleteDoc, 
+//   query, 
+//   where 
+// } from 'firebase/firestore';
 
 // export default async function handler(req, res) {
+//   const { id } = req.query;
+
 //   switch (req.method) {
-//     /* ---------- GET ---------- */
+//     /* ---------- GET (Single or All) ---------- */
 //     case 'GET':
 //       try {
-//         const customers = await prisma.customer.findMany();
-//         return res.status(200).json(customers);
+//         if (id) {
+//           // Get single customer by ID
+//           const customerDoc = await getDoc(doc(db, 'customers', id));
+          
+//           if (!customerDoc.exists()) {
+//             return res.status(404).json({ error: 'Customer not found' });
+//           }
+          
+//           return res.status(200).json({
+//             id: customerDoc.id,
+//             ...customerDoc.data()
+//           });
+//         } else {
+//           // Get all customers
+//           const customersSnapshot = await getDocs(collection(db, 'customers'));
+//           const customers = [];
+          
+//           customersSnapshot.forEach((doc) => {
+//             customers.push({
+//               id: doc.id,
+//               ...doc.data()
+//             });
+//           });
+          
+//           return res.status(200).json({ 
+//   success: true, 
+//   customers: customers 
+// });
+//         }
 //       } catch (err) {
 //         console.error('GET error:', err);
 //         return res.status(500).json({ error: 'Failed to fetch customers' });
@@ -110,25 +68,69 @@
 //             });
 //           }
 
-//           const existing = await prisma.customer.findFirst({
-//             where: {
-//               OR: [
-//                 { contact },
-//                 { AND: [{ block }, { houseNo }] }
-//               ]
-//             },
-//             select: {
-//               id: true,
-//               name: true,
-//               contact: true,
-//               block: true,
-//               houseNo: true
+//           // Build query for existing customer
+//           let existingQuery = collection(db, 'customers');
+//           let conditions = [];
+          
+//           if (contact) {
+//             conditions.push(where('contact', '==', contact));
+//           }
+//           if (block && houseNo) {
+//             if (contact) {
+//               // If contact provided, use OR condition
+//               const q1 = query(existingQuery, where('contact', '==', contact));
+//               const q2 = query(existingQuery, where('block', '==', block), where('houseNo', '==', houseNo));
+              
+//               const [snapshot1, snapshot2] = await Promise.all([getDocs(q1), getDocs(q2)]);
+              
+//               let existingCustomer = null;
+//               if (!snapshot1.empty) {
+//                 const doc = snapshot1.docs[0];
+//                 existingCustomer = {
+//                   id: doc.id,
+//                   ...doc.data()
+//                 };
+//               } else if (!snapshot2.empty) {
+//                 const doc = snapshot2.docs[0];
+//                 existingCustomer = {
+//                   id: doc.id,
+//                   ...doc.data()
+//                 };
+//               }
+              
+//               return res.status(200).json({ 
+//                 exists: !!existingCustomer,
+//                 customer: existingCustomer || null
+//               });
+//             } else {
+//               // Only address check
+//               const q = query(existingQuery, where('block', '==', block), where('houseNo', '==', houseNo));
+//               const snapshot = await getDocs(q);
+              
+//               const existingCustomer = snapshot.empty ? null : {
+//                 id: snapshot.docs[0].id,
+//                 ...snapshot.docs[0].data()
+//               };
+              
+//               return res.status(200).json({ 
+//                 exists: !!existingCustomer,
+//                 customer: existingCustomer || null
+//               });
 //             }
-//           });
-
+//           }
+          
+//           // Only contact check
+//           const q = query(existingQuery, where('contact', '==', contact));
+//           const snapshot = await getDocs(q);
+          
+//           const existingCustomer = snapshot.empty ? null : {
+//             id: snapshot.docs[0].id,
+//             ...snapshot.docs[0].data()
+//           };
+          
 //           return res.status(200).json({ 
-//             exists: !!existing,
-//             customer: existing || null
+//             exists: !!existingCustomer,
+//             customer: existingCustomer || null
 //           });
 //         }
 
@@ -154,53 +156,55 @@
 //         }
 
 //         // Check for existing customer using composite check
-//         const existingCustomer = await prisma.customer.findFirst({
-//           where: {
-//             OR: [
-//               { contact },
-//               {
-//                 AND: [
-//                   { block },
-//                   { houseNo }
-//                 ]
-//               }
-//             ]
-//           }
-//         });
-
-//         if (existingCustomer) {
-//           let errorMessage = 'Customer already exists';
-//           if (existingCustomer.contact === contact) {
-//             errorMessage = 'Contact number already registered';
-//           } else if (existingCustomer.block === block && existingCustomer.houseNo === houseNo) {
-//             errorMessage = 'This address already has a registered customer';
-//           }
-//           return res.status(409).json({ error: errorMessage });
+//         let existingCheckQuery = query(
+//           collection(db, 'customers'),
+//           where('contact', '==', contact)
+//         );
+//         let snapshot = await getDocs(existingCheckQuery);
+        
+//         if (!snapshot.empty) {
+//           return res.status(409).json({ error: 'Contact number already registered' });
 //         }
 
-//         const created = await prisma.customer.create({
-//           data: {
-//             name,
-//             contact,
-//             houseNo,
-//             block,
-//             milkType: milkType || 'Majah',
-//             shift: shift || 'Morning',
-//             litres: parseInt(litres, 10) || 1,
-//             isActive: true,
-//           },
-//         });
+//         // Check by address
+//         existingCheckQuery = query(
+//           collection(db, 'customers'),
+//           where('block', '==', block),
+//           where('houseNo', '==', houseNo)
+//         );
+//         snapshot = await getDocs(existingCheckQuery);
         
-//         return res.status(201).json(created);
+//         if (!snapshot.empty) {
+//           return res.status(409).json({ error: 'This address already has a registered customer' });
+//         }
+
+//         const newCustomer = {
+//           name,
+//           contact,
+//           houseNo,
+//           block,
+//           milkType: milkType || 'Majah',
+//           shift: shift || 'Morning',
+//           litres: parseInt(litres, 10) || 1,
+//           isActive: true,
+//           createdAt: new Date().toISOString()
+//         };
+
+//         const docRef = await addDoc(collection(db, 'customers'), newCustomer);
+        
+//         return res.status(201).json({
+//           id: docRef.id,
+//           ...newCustomer
+//         });
 //       } catch (err) {
 //         console.error('POST error:', {
 //           message: err.message,
 //           code: err.code,
-//           meta: err.meta,
 //           stack: err.stack
 //         });
         
-//         if (err.code === 'P2002') {
+//         // Firestore specific error handling
+//         if (err.code === 'failed-precondition') {
 //           return res.status(409).json({ error: 'Duplicate customer data' });
 //         }
 //         return res.status(500).json({ error: 'Failed to create customer' });
@@ -209,24 +213,38 @@
 //     /* ---------- PUT ---------- */
 //     case 'PUT':
 //       try {
-//         const { id, litres, ...rest } = req.body;
+//         const { id: bodyId, litres, ...rest } = req.body;
+//         const customerId = bodyId || id;
         
-//         if (!id) {
+//         if (!customerId) {
 //           return res.status(400).json({ error: 'Missing customer ID' });
 //         }
 
-//         const updated = await prisma.customer.update({
-//           where: { id: Number(id) },
-//           data: {
-//             ...rest,
-//             ...(litres !== undefined && { litres: parseInt(litres, 10) }),
-//           },
+//         // Check if customer exists
+//         const customerRef = doc(db, 'customers', customerId);
+//         const customerDoc = await getDoc(customerRef);
+        
+//         if (!customerDoc.exists()) {
+//           return res.status(404).json({ error: 'Customer not found' });
+//         }
+
+//         const updateData = {
+//           ...rest,
+//           ...(litres !== undefined && { litres: parseInt(litres, 10) }),
+//           updatedAt: new Date().toISOString()
+//         };
+
+//         await updateDoc(customerRef, updateData);
+        
+//         return res.status(200).json({
+//           id: customerId,
+//           ...customerDoc.data(),
+//           ...updateData
 //         });
-//         return res.status(200).json(updated);
 //       } catch (err) {
 //         console.error('PUT error:', err);
         
-//         if (err.code === 'P2025') {
+//         if (err.code === 'not-found') {
 //           return res.status(404).json({ error: 'Customer not found' });
 //         }
 //         return res.status(500).json({ error: 'Failed to update customer' });
@@ -235,17 +253,22 @@
 //     /* ---------- DELETE ---------- */
 //     case 'DELETE':
 //       try {
-//         const { id } = req.query;
 //         if (!id) return res.status(400).json({ error: 'Missing id' });
 
-//         await prisma.customer.delete({
-//           where: { id: Number(id) },
-//         });
+//         const customerRef = doc(db, 'customers', id);
+        
+//         // Check if customer exists before deleting
+//         const customerDoc = await getDoc(customerRef);
+//         if (!customerDoc.exists()) {
+//           return res.status(404).json({ error: 'Customer not found' });
+//         }
+
+//         await deleteDoc(customerRef);
 //         return res.status(200).json({ success: true });
 //       } catch (err) {
 //         console.error('DELETE error:', err);
         
-//         if (err.code === 'P2025') {
+//         if (err.code === 'not-found') {
 //           return res.status(404).json({ error: 'Customer not found' });
 //         }
 //         return res.status(500).json({ error: 'Failed to delete customer' });
@@ -258,7 +281,18 @@
 // }
 
 
-// pages/api/customers/[id].js
+
+
+
+
+
+
+
+
+
+
+
+// pages/api/customers/[id].js - COMPLETE FIXED VERSION
 
 import { db } from '../../../lib/firebase';
 import { 
@@ -288,9 +322,16 @@ export default async function handler(req, res) {
             return res.status(404).json({ error: 'Customer not found' });
           }
           
+          const customerData = customerDoc.data();
           return res.status(200).json({
             id: customerDoc.id,
-            ...customerDoc.data()
+            ...customerData,
+            // Ensure all mix milk fields exist
+            majahMorning: customerData.majahMorning || 0,
+            majahEvening: customerData.majahEvening || 0,
+            gokaMorning: customerData.gokaMorning || 0,
+            gokaEvening: customerData.gokaEvening || 0,
+            litres: customerData.litres || 1
           });
         } else {
           // Get all customers
@@ -298,16 +339,23 @@ export default async function handler(req, res) {
           const customers = [];
           
           customersSnapshot.forEach((doc) => {
+            const data = doc.data();
             customers.push({
               id: doc.id,
-              ...doc.data()
+              ...data,
+              // Ensure all mix milk fields exist
+              majahMorning: data.majahMorning || 0,
+              majahEvening: data.majahEvening || 0,
+              gokaMorning: data.gokaMorning || 0,
+              gokaEvening: data.gokaEvening || 0,
+              litres: data.litres || 1
             });
           });
           
           return res.status(200).json({ 
-  success: true, 
-  customers: customers 
-});
+            success: true, 
+            customers: customers 
+          });
         }
       } catch (err) {
         console.error('GET error:', err);
@@ -330,68 +378,62 @@ export default async function handler(req, res) {
 
           // Build query for existing customer
           let existingQuery = collection(db, 'customers');
-          let conditions = [];
           
-          if (contact) {
-            conditions.push(where('contact', '==', contact));
-          }
-          if (block && houseNo) {
-            if (contact) {
-              // If contact provided, use OR condition
-              const q1 = query(existingQuery, where('contact', '==', contact));
-              const q2 = query(existingQuery, where('block', '==', block), where('houseNo', '==', houseNo));
-              
-              const [snapshot1, snapshot2] = await Promise.all([getDocs(q1), getDocs(q2)]);
-              
-              let existingCustomer = null;
-              if (!snapshot1.empty) {
-                const doc = snapshot1.docs[0];
-                existingCustomer = {
-                  id: doc.id,
-                  ...doc.data()
-                };
-              } else if (!snapshot2.empty) {
-                const doc = snapshot2.docs[0];
-                existingCustomer = {
-                  id: doc.id,
-                  ...doc.data()
-                };
-              }
-              
-              return res.status(200).json({ 
-                exists: !!existingCustomer,
-                customer: existingCustomer || null
-              });
-            } else {
-              // Only address check
-              const q = query(existingQuery, where('block', '==', block), where('houseNo', '==', houseNo));
-              const snapshot = await getDocs(q);
-              
-              const existingCustomer = snapshot.empty ? null : {
-                id: snapshot.docs[0].id,
-                ...snapshot.docs[0].data()
+          if (contact && block && houseNo) {
+            // Check both contact and address
+            const q1 = query(existingQuery, where('contact', '==', contact));
+            const q2 = query(existingQuery, where('block', '==', block), where('houseNo', '==', houseNo));
+            
+            const [snapshot1, snapshot2] = await Promise.all([getDocs(q1), getDocs(q2)]);
+            
+            let existingCustomer = null;
+            if (!snapshot1.empty) {
+              const doc = snapshot1.docs[0];
+              existingCustomer = {
+                id: doc.id,
+                ...doc.data()
               };
-              
-              return res.status(200).json({ 
-                exists: !!existingCustomer,
-                customer: existingCustomer || null
-              });
+            } else if (!snapshot2.empty) {
+              const doc = snapshot2.docs[0];
+              existingCustomer = {
+                id: doc.id,
+                ...doc.data()
+              };
             }
+            
+            return res.status(200).json({ 
+              exists: !!existingCustomer,
+              customer: existingCustomer || null
+            });
+          } else if (contact) {
+            // Only contact check
+            const q = query(existingQuery, where('contact', '==', contact));
+            const snapshot = await getDocs(q);
+            
+            const existingCustomer = snapshot.empty ? null : {
+              id: snapshot.docs[0].id,
+              ...snapshot.docs[0].data()
+            };
+            
+            return res.status(200).json({ 
+              exists: !!existingCustomer,
+              customer: existingCustomer || null
+            });
+          } else {
+            // Only address check
+            const q = query(existingQuery, where('block', '==', block), where('houseNo', '==', houseNo));
+            const snapshot = await getDocs(q);
+            
+            const existingCustomer = snapshot.empty ? null : {
+              id: snapshot.docs[0].id,
+              ...snapshot.docs[0].data()
+            };
+            
+            return res.status(200).json({ 
+              exists: !!existingCustomer,
+              customer: existingCustomer || null
+            });
           }
-          
-          // Only contact check
-          const q = query(existingQuery, where('contact', '==', contact));
-          const snapshot = await getDocs(q);
-          
-          const existingCustomer = snapshot.empty ? null : {
-            id: snapshot.docs[0].id,
-            ...snapshot.docs[0].data()
-          };
-          
-          return res.status(200).json({ 
-            exists: !!existingCustomer,
-            customer: existingCustomer || null
-          });
         }
 
         // Handle regular customer creation
@@ -400,9 +442,14 @@ export default async function handler(req, res) {
           contact,
           houseNo,
           block,
-          milkType,
-          shift,
-          litres,
+          milkType = 'Majah',
+          shift = 'Morning',
+          litres = 1,
+          majahMorning = 0,
+          majahEvening = 0,
+          gokaMorning = 0,
+          gokaEvening = 0,
+          isActive = true
         } = req.body;
 
         // Validate required fields
@@ -438,16 +485,24 @@ export default async function handler(req, res) {
           return res.status(409).json({ error: 'This address already has a registered customer' });
         }
 
+        // Create new customer with ALL REQUIRED FIELDS
         const newCustomer = {
           name,
           contact,
           houseNo,
           block,
-          milkType: milkType || 'Majah',
-          shift: shift || 'Morning',
-          litres: parseInt(litres, 10) || 1,
-          isActive: true,
-          createdAt: new Date().toISOString()
+          milkType,
+          shift,
+          litres: parseFloat(litres),
+          // Mix milk fields
+          majahMorning: parseFloat(majahMorning),
+          majahEvening: parseFloat(majahEvening),
+          gokaMorning: parseFloat(gokaMorning),
+          gokaEvening: parseFloat(gokaEvening),
+          isActive: Boolean(isActive),
+          createdAt: new Date().toISOString(),
+          updatedAt: new Date().toISOString(),
+          _serverRequest: true // ⬅⬅⬅ CRITICAL: Required for Firestore rules
         };
 
         const docRef = await addDoc(collection(db, 'customers'), newCustomer);
@@ -467,13 +522,16 @@ export default async function handler(req, res) {
         if (err.code === 'failed-precondition') {
           return res.status(409).json({ error: 'Duplicate customer data' });
         }
-        return res.status(500).json({ error: 'Failed to create customer' });
+        return res.status(500).json({ 
+          error: 'Failed to create customer',
+          details: err.message 
+        });
       }
 
     /* ---------- PUT ---------- */
     case 'PUT':
       try {
-        const { id: bodyId, litres, ...rest } = req.body;
+        const { id: bodyId, ...rest } = req.body;
         const customerId = bodyId || id;
         
         if (!customerId) {
@@ -488,18 +546,36 @@ export default async function handler(req, res) {
           return res.status(404).json({ error: 'Customer not found' });
         }
 
+        // Extract all fields with proper parsing
+        const {
+          litres = customerDoc.data().litres,
+          majahMorning = customerDoc.data().majahMorning || 0,
+          majahEvening = customerDoc.data().majahEvening || 0,
+          gokaMorning = customerDoc.data().gokaMorning || 0,
+          gokaEvening = customerDoc.data().gokaEvening || 0,
+          ...otherFields
+        } = req.body;
+
         const updateData = {
-          ...rest,
-          ...(litres !== undefined && { litres: parseInt(litres, 10) }),
-          updatedAt: new Date().toISOString()
+          ...otherFields,
+          litres: parseFloat(litres),
+          // Mix milk fields
+          majahMorning: parseFloat(majahMorning),
+          majahEvening: parseFloat(majahEvening),
+          gokaMorning: parseFloat(gokaMorning),
+          gokaEvening: parseFloat(gokaEvening),
+          updatedAt: new Date().toISOString(),
+          _serverRequest: true // ⬅⬅⬅ CRITICAL: Required for Firestore rules
         };
 
         await updateDoc(customerRef, updateData);
         
+        // Get updated customer
+        const updatedDoc = await getDoc(customerRef);
+        
         return res.status(200).json({
           id: customerId,
-          ...customerDoc.data(),
-          ...updateData
+          ...updatedDoc.data()
         });
       } catch (err) {
         console.error('PUT error:', err);
@@ -507,7 +583,10 @@ export default async function handler(req, res) {
         if (err.code === 'not-found') {
           return res.status(404).json({ error: 'Customer not found' });
         }
-        return res.status(500).json({ error: 'Failed to update customer' });
+        return res.status(500).json({ 
+          error: 'Failed to update customer',
+          details: err.message 
+        });
       }
 
     /* ---------- DELETE ---------- */

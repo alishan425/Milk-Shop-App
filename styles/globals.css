@@ -1,103 +1,16 @@
-
-
-
 @import "tailwindcss";
 
-
-
 :root {
-  --background: #ffffff;
-  --foreground: #171717;
-}
-
-@theme inline {
-  --color-background: var(--background);
-  --color-foreground: var(--foreground);
-  --font-sans: var(--font-geist-sans);
-  --font-mono: var(--font-geist-mono);
-}
-
-@media (prefers-color-scheme: dark) {
-  :root {
-    --background: #0a0a0a;
-    --foreground: #ededed;
-  }
-}
-
-body {
-  background: var(--background);
-  color: var(--foreground);
-  font-family: Arial, Helvetica, sans-serif;
-}
-
-
-/* new global css */
-:root {
+  /* High contrast colors */
+  --background: #f1f5f9;
+  --foreground: #111827; /* Darkest Gray/Black */
+  
   --primary: #4f46e5;
   --primary-light: #6366f1;
   --primary-dark: #4338ca;
   --secondary: #10b981;
   --danger: #ef4444;
-  --light: #f8fafc;
-  --dark: #1e293b;
-  --goka: #3b82f6;
-  --maza: #10b981;
-  --mix: #a855f7;
-  --iqbal-town: #60a5fa;
-  --razablock: #34d399;
-  --umarblock: #a78bfa;
-  --atc: #f472b6;
-}
-
-body {
-  font-family: 'Inter', sans-serif;
-  background-color: #f1f5f9;
-}
-
-.customer-page {
-  max-width: 1200px;
-  margin: 0 auto;
-  padding: 2rem;
-}
-
-.page-title {
-  font-size: 2.25rem;
-  font-weight: 700;
-  color: var(--dark);
-  margin-bottom: 2rem;
-  text-align: center;
-}
-
-.add-button {
-  background-color: var(--primary);
-  color: white;
-  padding: 0.75rem 1.5rem;
-  border: none;
-  border-radius: 0.5rem;
-  font-weight: 600;
-  margin-bottom: 2rem;
-  cursor: pointer;
-  transition: all 0.3s;
-  display: block;
-  margin-left: auto;
-}
-
-.add-button:hover {
-  background-color: var(--primary-dark);
-  transform: translateY(-1px);
-}
-
-
-
-
-
-:root {
-  --primary: #4f46e5;
-  --primary-light: #6366f1;
-  --primary-dark: #4338ca;
-  --secondary: #10b981;
-  --danger: #ef4444;
-  --light: #f8fafc;
+  --light: #ffffff;
   --dark: #1e293b;
   
   /* Milk type colors */
@@ -110,14 +23,57 @@ body {
   --razablock: #34d399;
   --umarblock: #a78bfa;
   --atc: #f472b6;
+
+  /* Font settings */
+  color-scheme: light;
 }
 
+/* REMOVED: prefers-color-scheme: dark (This was causing the fade) */
+
 body {
-  font-family: 'Inter', sans-serif;
-  background-color: #f1f5f9;
+  background-color: var(--background);
+  color: var(--foreground);
+  font-family: 'Inter', Arial, Helvetica, sans-serif;
   margin: 0;
   padding: 0;
+  -webkit-font-smoothing: antialiased;
 }
+
+/* ============================================================
+   HIGH CONTRAST FIXES (Solves the "Faded" issue)
+   ============================================================ */
+
+/* Force all labels to be bold and dark black */
+label {
+  color: #111827 !important; 
+  opacity: 1 !important;
+  font-weight: 600 !important;
+  display: block;
+}
+
+/* Force all inputs/selects to have solid black text */
+input, select, textarea {
+  color: #111827 !important;
+  background-color: #ffffff !important;
+  opacity: 1 !important;
+  border-color: #d1d5db !important; /* Gray-300 */
+}
+
+/* Fix for light-colored placeholders */
+::placeholder {
+  color: #4b5563 !important; /* Gray-600 */
+  opacity: 1 !important;
+}
+
+/* Fix Browser Autofill (Blue/Yellow background) */
+input:-webkit-autofill {
+  -webkit-text-fill-color: #111827 !important;
+  -webkit-box-shadow: 0 0 0px 1000px white inset !important;
+}
+
+/* ============================================================
+   EXISTING APP STYLES
+   ============================================================ */
 
 .customer-page {
   max-width: 1200px;
@@ -153,9 +109,6 @@ body {
   box-shadow: 0 4px 6px rgba(0, 0, 0, 0.1);
 }
 
-
-
-/* Loading and Error States */
 .loading-spinner {
   display: flex;
   justify-content: center;
@@ -174,24 +127,10 @@ body {
   text-align: center;
 }
 
-/* Disabled State */
 button:disabled {
-  opacity: 0.7;
+  opacity: 0.5;
   cursor: not-allowed;
 }
-
-/* Animation Classes */
-@keyframes fadeIn {
-  from { opacity: 0; }
-  to { opacity: 1; }
-}
-
-.fade-in {
-  animation: fadeIn 0.3s ease-out;
-}
-
-
-/* Add these new styles to your existing globals.css */
 
 /* Search and Filters */
 .filters-section {
@@ -202,35 +141,19 @@ button:disabled {
   align-items: center;
 }
 
-.search-bar {
-  flex: 1;
-  min-width: 250px;
+.search-bar, .filter-select {
   padding: 0.75rem 1rem;
   border: 2px solid #e2e8f0;
   border-radius: 8px;
   font-size: 1rem;
-  transition: all 0.3s ease;
+  background: white;
+  color: #111827;
 }
 
-.search-bar:focus {
+.search-bar:focus, .filter-select:focus {
   outline: none;
   border-color: #4f46e5;
   box-shadow: 0 0 0 3px rgba(79, 70, 229, 0.1);
-}
-
-.filter-select {
-  padding: 0.75rem 1rem;
-  border: 2px solid #e2e8f0;
-  border-radius: 8px;
-  background: white;
-  font-size: 1rem;
-  cursor: pointer;
-  transition: all 0.3s ease;
-}
-
-.filter-select:focus {
-  outline: none;
-  border-color: #4f46e5;
 }
 
 /* Stats Section */
@@ -246,18 +169,14 @@ button:disabled {
   padding: 1.5rem;
   border-radius: 12px;
   box-shadow: 0 4px 6px rgba(0, 0, 0, 0.05);
-  transition: transform 0.3s ease;
-}
-
-.stat-card:hover {
-  transform: translateY(-3px);
+  animation: fadeInUp 0.5s ease forwards;
 }
 
 .stat-card h4 {
   margin: 0 0 0.5rem 0;
-  color: #64748b;
+  color: #374151; /* Darker Gray */
   font-size: 0.9rem;
-  font-weight: 500;
+  font-weight: 600;
 }
 
 .stat-card p {
@@ -267,22 +186,7 @@ button:disabled {
   color: #4f46e5;
 }
 
-/* Animation for stats */
 @keyframes fadeInUp {
-  from {
-    opacity: 0;
-    transform: translateY(10px);
-  }
-  to {
-    opacity: 1;
-    transform: translateY(0);
-  }
+  from { opacity: 0; transform: translateY(10px); }
+  to { opacity: 1; transform: translateY(0); }
 }
-
-.stat-card {
-  animation: fadeInUp 0.5s ease forwards;
-}
-
-.stat-card:nth-child(1) { animation-delay: 0.1s; }
-.stat-card:nth-child(2) { animation-delay: 0.2s; }
-.stat-card:nth-child(3) { animation-delay: 0.3s; }
