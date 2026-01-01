@@ -420,8 +420,6 @@
 
 
 
-
-// pages/admin/customer-transactions.tsx
 import { useState, useEffect } from 'react';
 import { motion } from 'framer-motion';
 import ProtectedRoute from '../../components/Auth/ProtectedRoute';
@@ -431,15 +429,7 @@ import { toast } from 'react-toastify';
 import DatePicker from 'react-datepicker';
 import 'react-datepicker/dist/react-datepicker.css';
 
-// Define types
-interface Customer {
-  id: string;
-  name: string;
-  houseNo: string;
-  block: string;
-  isActive: boolean;
-}
-
+// 1. Define Interfaces for TypeScript
 interface Item {
   id: string;
   name: string;
@@ -448,10 +438,16 @@ interface Item {
   isActive: boolean;
 }
 
-interface TransactionItem {
-  itemId: string;
+interface Customer {
+  id: string;
+  name: string;
+  houseNo: string;
+  block: string;
+}
+
+interface TransactionInner {
   itemName: string;
-  itemType: 'weight' | 'unit';
+  itemType: string;
   quantity: number;
   amount: number;
   pricePerUnit: number;
@@ -459,21 +455,13 @@ interface TransactionItem {
 
 interface Transaction {
   id: string;
-  customerId: string;
-  date: string;
-  transactions: TransactionItem[];
   totalAmount: number;
-  createdAt: Date | string | { toDate: () => Date };
-}
-
-interface QuickAddFormData {
-  itemId: string;
-  quantity: string;
-  amount: string;
-  isWeightBased: boolean;
+  createdAt: any;
+  transactions: TransactionInner[];
 }
 
 export default function CustomerTransactionsPage() {
+  // 2. Apply Types to State
   const [customers, setCustomers] = useState<Customer[]>([]);
   const [items, setItems] = useState<Item[]>([]);
   const [selectedCustomer, setSelectedCustomer] = useState<string>('');
@@ -489,10 +477,11 @@ export default function CustomerTransactionsPage() {
   const fetchInitialData = async () => {
     try {
       const [customersRes, itemsRes] = await Promise.all([
-        axios.get<Customer[]>('/api/customers?isActive=true'),
-        axios.get<Item[]>('/api/additional-items/items')
+        axios.get('/api/customers?isActive=true'),
+        axios.get('/api/additional-items/items')
       ]);
       setCustomers(customersRes.data);
+      // 3. Fix the specific error by defining the 'item' type in filter
       setItems(itemsRes.data.filter((item: Item) => item.isActive));
     } catch (error) {
       toast.error('Failed to load data');
@@ -505,7 +494,7 @@ export default function CustomerTransactionsPage() {
     setLoading(true);
     try {
       const dateStr = date.toISOString().split('T')[0];
-      const response = await axios.get<Transaction[]>('/api/additional-items/transactions', {
+      const response = await axios.get('/api/additional-items/transactions', {
         params: { customerId, date: dateStr }
       });
       setTransactions(response.data);
@@ -525,14 +514,15 @@ export default function CustomerTransactionsPage() {
     }
   };
 
-  const handleDateChange = (date: Date) => {
+  const handleDateChange = (date: Date | null) => {
+    if (!date) return;
     setSelectedDate(date);
     if (selectedCustomer) {
       fetchCustomerTransactions(selectedCustomer, date);
     }
   };
 
-  const handleAddTransaction = async (transactionData: TransactionItem) => {
+  const handleAddTransaction = async (transactionData: any) => {
     if (!selectedCustomer) {
       toast.error('Please select a customer first');
       return;
@@ -567,17 +557,17 @@ export default function CustomerTransactionsPage() {
     }
   };
 
-  const calculateDailyTotal = (): number => {
+  const calculateDailyTotal = () => {
     return transactions.reduce((total, t) => total + t.totalAmount, 0);
   };
 
   return (
-    <ProtectedRoute role="admin">
+    <ProtectedRoute role="ADMIN">
       <Head>
         <title>Customer Transactions | Additional Items</title>
       </Head>
       
-      <div className="min-h-screen bg-gradient-to-br from-gray-50 to-blue-50 p-4 md:p-6 pt-24">
+      <div className="min-h-screen bg-gradient-to-br from-gray-50 to-blue-50 p-4 md:p-6 pt-24 text-gray-900">
         <div className="max-w-7xl mx-auto">
           {/* Header */}
           <motion.div
@@ -597,13 +587,13 @@ export default function CustomerTransactionsPage() {
           <div className="bg-white rounded-xl shadow-lg p-4 md:p-6 mb-6">
             <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
               <div>
-                <label className="block text-sm font-medium text-gray-700 mb-2">
+                <label className="block text-sm font-bold text-gray-700 mb-2">
                   Select Customer
                 </label>
                 <select
                   value={selectedCustomer}
                   onChange={(e) => handleCustomerChange(e.target.value)}
-                  className="w-full p-3 border border-gray-300 rounded-lg focus:ring-2 focus:ring-blue-500"
+                  className="w-full p-3 border border-gray-300 rounded-lg focus:ring-2 focus:ring-blue-500 font-bold"
                 >
                   <option value="">Select a customer</option>
                   {customers.map(customer => (
@@ -615,22 +605,22 @@ export default function CustomerTransactionsPage() {
               </div>
 
               <div>
-                <label className="block text-sm font-medium text-gray-700 mb-2">
+                <label className="block text-sm font-bold text-gray-700 mb-2">
                   Date
                 </label>
                 <DatePicker
                   selected={selectedDate}
                   onChange={handleDateChange}
-                  className="w-full p-3 border border-gray-300 rounded-lg focus:ring-2 focus:ring-blue-500"
+                  className="w-full p-3 border border-gray-300 rounded-lg focus:ring-2 focus:ring-blue-500 font-bold"
                   dateFormat="dd/MM/yyyy"
                   maxDate={new Date()}
                 />
               </div>
 
               <div className="flex items-end">
-                <div className="w-full p-3 bg-gray-50 rounded-lg">
-                  <div className="text-sm text-gray-600">Daily Total</div>
-                  <div className="text-xl font-bold text-green-600">
+                <div className="w-full p-3 bg-gray-50 rounded-lg border border-gray-200">
+                  <div className="text-sm text-gray-600 font-bold">Daily Total</div>
+                  <div className="text-xl font-extrabold text-green-600">
                     Rs. {calculateDailyTotal().toFixed(2)}
                   </div>
                 </div>
@@ -649,44 +639,40 @@ export default function CustomerTransactionsPage() {
           )}
 
           {/* Transactions List */}
-          <div className="bg-white rounded-xl shadow-lg overflow-hidden">
-            <div className="p-4 border-b border-gray-200">
-              <h2 className="text-lg font-semibold text-gray-800">
+          <div className="bg-white rounded-xl shadow-lg overflow-hidden border border-gray-200">
+            <div className="p-4 border-b border-gray-200 bg-gray-50">
+              <h2 className="text-lg font-bold text-gray-800">
                 Transactions for {selectedDate.toLocaleDateString('en-IN')}
                 {selectedCustomer && ` - ${customers.find(c => c.id === selectedCustomer)?.name}`}
               </h2>
             </div>
             
             {loading ? (
-              <div className="p-8 text-center">
+              <div className="p-8 text-center font-bold">
                 <div className="animate-spin rounded-full h-8 w-8 border-t-2 border-b-2 border-blue-500 mx-auto"></div>
                 <p className="mt-2 text-gray-600">Loading transactions...</p>
               </div>
             ) : transactions.length === 0 ? (
-              <div className="p-8 text-center text-gray-500">
+              <div className="p-8 text-center text-gray-500 font-bold">
                 No transactions found for this date
               </div>
             ) : (
               <div className="overflow-x-auto">
                 <table className="min-w-full divide-y divide-gray-200">
-                  <thead className="bg-gray-50">
+                  <thead className="bg-gray-100">
                     <tr>
-                      <th className="px-4 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">Time</th>
-                      <th className="px-4 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">Items</th>
-                      <th className="px-4 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">Quantity</th>
-                      <th className="px-4 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">Amount</th>
-                      <th className="px-4 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">Actions</th>
+                      <th className="px-4 py-3 text-left text-xs font-bold text-gray-600 uppercase">Time</th>
+                      <th className="px-4 py-3 text-left text-xs font-bold text-gray-600 uppercase">Items</th>
+                      <th className="px-4 py-3 text-left text-xs font-bold text-gray-600 uppercase">Quantity</th>
+                      <th className="px-4 py-3 text-left text-xs font-bold text-gray-600 uppercase">Amount</th>
+                      <th className="px-4 py-3 text-left text-xs font-bold text-gray-600 uppercase">Actions</th>
                     </tr>
                   </thead>
                   <tbody className="bg-white divide-y divide-gray-200">
                     {transactions.map((transaction) => (
-                      <tr key={transaction.id} className="hover:bg-gray-50">
+                      <tr key={transaction.id} className="hover:bg-gray-50 font-medium">
                         <td className="px-4 py-3 whitespace-nowrap text-sm text-gray-900">
-                          {new Date(
-                            typeof transaction.createdAt === 'object' && transaction.createdAt !== null && 'toDate' in transaction.createdAt
-                              ? transaction.createdAt.toDate()
-                              : transaction.createdAt
-                          ).toLocaleTimeString('en-IN', {
+                          {new Date(transaction.createdAt?.toDate?.() || transaction.createdAt).toLocaleTimeString('en-IN', {
                             hour: '2-digit',
                             minute: '2-digit'
                           })}
@@ -694,10 +680,10 @@ export default function CustomerTransactionsPage() {
                         <td className="px-4 py-3">
                           <div className="space-y-1">
                             {transaction.transactions?.map((item, index) => (
-                              <div key={index} className="text-sm">
-                                <span className="font-medium">{item.itemName}</span>
-                                <span className="text-gray-600 ml-2">
-                                  ({item.itemType === 'weight' ? 'per kg' : 'per unit'})
+                              <div key={index} className="text-sm font-bold">
+                                {item.itemName}
+                                <span className="text-gray-500 text-[10px] ml-2 uppercase">
+                                  ({item.itemType === 'weight' ? 'kg' : 'unit'})
                                 </span>
                               </div>
                             ))}
@@ -705,18 +691,18 @@ export default function CustomerTransactionsPage() {
                         </td>
                         <td className="px-4 py-3 whitespace-nowrap text-sm text-gray-900">
                           {transaction.transactions?.map((item, index) => (
-                            <div key={index}>
-                              {item.quantity} {item.itemType === 'weight' ? 'kg' : 'units'}
+                            <div key={index} className="font-bold">
+                              {item.quantity.toFixed(2)} {item.itemType === 'weight' ? 'kg' : 'units'}
                             </div>
                           ))}
                         </td>
-                        <td className="px-4 py-3 whitespace-nowrap text-sm font-medium">
+                        <td className="px-4 py-3 whitespace-nowrap text-sm font-extrabold text-blue-700">
                           Rs. {transaction.totalAmount?.toFixed(2) || '0.00'}
                         </td>
                         <td className="px-4 py-3 whitespace-nowrap text-sm">
                           <button
                             onClick={() => handleDeleteTransaction(transaction.id)}
-                            className="text-red-600 hover:text-red-800 font-medium"
+                            className="text-red-600 hover:text-red-800 font-bold"
                           >
                             Delete
                           </button>
@@ -734,15 +720,16 @@ export default function CustomerTransactionsPage() {
   );
 }
 
-interface QuickAddFormProps {
+// 4. Update QuickAddForm Props for Types
+interface QuickAddProps {
   items: Item[];
-  onAdd: (transactionData: TransactionItem) => void;
+  onAdd: (data: any) => Promise<void>;
   isSubmitting: boolean;
   customerName: string;
 }
 
-function QuickAddForm({ items, onAdd, isSubmitting, customerName }: QuickAddFormProps) {
-  const [formData, setFormData] = useState<QuickAddFormData>({
+function QuickAddForm({ items, onAdd, isSubmitting, customerName }: QuickAddProps) {
+  const [formData, setFormData] = useState({
     itemId: '',
     quantity: '',
     amount: '',
@@ -768,7 +755,7 @@ function QuickAddForm({ items, onAdd, isSubmitting, customerName }: QuickAddForm
       quantity = amount / selectedItem.pricePerUnit;
     }
 
-    const transactionData: TransactionItem = {
+    const transactionData = {
       itemId: selectedItem.id,
       itemName: selectedItem.name,
       itemType: selectedItem.type,
@@ -779,7 +766,6 @@ function QuickAddForm({ items, onAdd, isSubmitting, customerName }: QuickAddForm
 
     onAdd(transactionData);
     
-    // Reset form
     setFormData({
       itemId: '',
       quantity: '',
@@ -789,17 +775,15 @@ function QuickAddForm({ items, onAdd, isSubmitting, customerName }: QuickAddForm
   };
 
   return (
-    <div className="bg-white rounded-xl shadow-lg p-4 md:p-6 mb-6">
-      <h3 className="text-lg font-semibold text-gray-800 mb-4">
+    <div className="bg-white rounded-xl shadow-lg p-4 md:p-6 mb-6 border border-gray-200">
+      <h3 className="text-lg font-bold text-gray-800 mb-4">
         Quick Add Transaction for {customerName}
       </h3>
       
       <form onSubmit={handleSubmit} className="space-y-4">
         <div className="grid grid-cols-1 md:grid-cols-4 gap-4">
           <div>
-            <label className="block text-sm font-medium text-gray-700 mb-2">
-              Item
-            </label>
+            <label className="block text-sm font-bold text-gray-700 mb-2">Item</label>
             <select
               value={formData.itemId}
               onChange={(e) => {
@@ -810,7 +794,7 @@ function QuickAddForm({ items, onAdd, isSubmitting, customerName }: QuickAddForm
                   isWeightBased: item?.type === 'weight'
                 });
               }}
-              className="w-full p-3 border border-gray-300 rounded-lg focus:ring-2 focus:ring-blue-500"
+              className="w-full p-3 border border-gray-300 rounded-lg focus:ring-2 focus:ring-blue-500 font-bold"
               required
             >
               <option value="">Select item</option>
@@ -824,30 +808,26 @@ function QuickAddForm({ items, onAdd, isSubmitting, customerName }: QuickAddForm
 
           {formData.isWeightBased ? (
             <div>
-              <label className="block text-sm font-medium text-gray-700 mb-2">
-                Weight (kg)
-              </label>
+              <label className="block text-sm font-bold text-gray-700 mb-2">Weight (kg)</label>
               <input
                 type="number"
                 step="0.01"
                 value={formData.quantity}
                 onChange={(e) => setFormData({ ...formData, quantity: e.target.value })}
-                className="w-full p-3 border border-gray-300 rounded-lg focus:ring-2 focus:ring-blue-500"
+                className="w-full p-3 border border-gray-300 rounded-lg focus:ring-2 focus:ring-blue-500 font-bold text-gray-900"
                 placeholder="e.g., 0.5"
                 required
               />
             </div>
           ) : formData.itemId ? (
             <div>
-              <label className="block text-sm font-medium text-gray-700 mb-2">
-                Amount (Rs.)
-              </label>
+              <label className="block text-sm font-bold text-gray-700 mb-2">Amount (Rs.)</label>
               <input
                 type="number"
                 step="0.01"
                 value={formData.amount}
                 onChange={(e) => setFormData({ ...formData, amount: e.target.value })}
-                className="w-full p-3 border border-gray-300 rounded-lg focus:ring-2 focus:ring-blue-500"
+                className="w-full p-3 border border-gray-300 rounded-lg focus:ring-2 focus:ring-blue-500 font-bold text-gray-900"
                 placeholder="e.g., 350"
                 required
               />
@@ -856,9 +836,9 @@ function QuickAddForm({ items, onAdd, isSubmitting, customerName }: QuickAddForm
 
           {formData.itemId && (
             <div className="flex items-end">
-              <div className="w-full p-3 bg-blue-50 rounded-lg">
-                <div className="text-sm text-blue-600">Unit Price:</div>
-                <div className="font-bold">
+              <div className="w-full p-3 bg-blue-50 rounded-lg border border-blue-100">
+                <div className="text-xs text-blue-600 font-bold">Unit Price:</div>
+                <div className="font-extrabold text-gray-900">
                   Rs. {items.find(i => i.id === formData.itemId)?.pricePerUnit.toFixed(2)}
                 </div>
               </div>
@@ -869,7 +849,7 @@ function QuickAddForm({ items, onAdd, isSubmitting, customerName }: QuickAddForm
             <button
               type="submit"
               disabled={isSubmitting || !formData.itemId}
-              className={`w-full py-3 px-4 rounded-lg font-medium ${
+              className={`w-full py-3 px-4 rounded-lg font-bold shadow ${
                 isSubmitting || !formData.itemId
                   ? 'bg-gray-400 cursor-not-allowed'
                   : 'bg-green-600 hover:bg-green-700 text-white'
