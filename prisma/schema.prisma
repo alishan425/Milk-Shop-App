@@ -1,0 +1,10 @@
+// Infrastructure only. Business models require a separate review.
+generator client {
+  provider     = "prisma-client"
+  output       = "../lib/generated/prisma"
+  moduleFormat = "cjs"
+}
+
+datasource db {
+  provider = "postgresql"
+}

@@ -91,3 +91,7 @@ prisma/*.db-journal
 *.pid
 *.seed
 *.pid.lock
+
+# Portable project Node runtime and generated Prisma Client
+/.tools/
+/lib/generated/prisma/
