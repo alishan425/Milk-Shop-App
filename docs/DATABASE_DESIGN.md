@@ -7,10 +7,10 @@ The schema file is authoritative. It declares 20 models and 24 foreign keys, cou
 ## Design decisions
 
 - PaymentAllocation was removed because settlement belongs to Customer. The normalized ledger reads independent charge and payment facts. A MonthlyBill marks a period. No duplicated total can drift at closing.
-- PaymentCorrection became PaymentReversal for erroneous collections. RefundDue reserves the excess created by a specific audited correction. Refund records its actual payout. Separate records keep future charges collectible and preserve historical receipts. One full payout per obligation is a design assumption. Partial payouts would need a different key and aggregate protection.
+- PaymentCorrection became PaymentReversal for erroneous collections. RefundDue reserves the excess created by a specific audited correction. Refund records its actual payout. Separate records keep future charges collectible and preserve historical receipts. Only an authorized administrator can settle an obligation once and in full. The payout primary key prevents duplicates and its composite foreign key requires the exact amount.
 - Use one schedule per component and interval. Mixed delivery means two measured components. One price publication contains both rates. Copy the unchanged rate for a single-rate update. Highest revision for the latest eligible date is the sole applicable pair. Historical prices are append-only. Attendance holds the applied rate even after tariffs change.
 - Preserve names, units and rates on sales, and preserve issued bills as versioned AuditLog snapshots. This intentional duplication protects historical evidence. Use decimal strings in JSON. Audit targets and migration targets can refer to different models and need explicit service checks.
-- All parent deletes restrict while referenced. Deny physical deletion and unauthorized updates separately. Treat primary keys as immutable even though Prisma defaults to cascading key updates.
+- All parent deletes restrict while referenced. Deny physical deletion and unauthorized updates separately. Treat primary keys as immutable including the explicitly update-restricted refund link.
 
 ## Authentication boundary
 
@@ -20,7 +20,7 @@ Bootstrap the first administrator through a controlled one-time operation. Recre
 
 ## Implementation gates
 
-Review rounding and operational permissions, compare generated auth models, then review SQL constraints before an isolated migration. Test concurrency, retries, rollback, history protection and independent reconciliation before cutover.
+Review operational permissions, compare generated auth models, then review SQL constraints before an isolated migration. Test concurrency, retries, rollback, history protection and independent reconciliation before cutover.
 
 ## Practical learning guide
 
@@ -44,7 +44,7 @@ Each interview answer is a short way to explain the trade-off in this shop.
 | PostgreSQL table persists rows | Payment stores collections after deployment | Treating a client as storage | A table stores records under database constraints. |
 | Composite unique rule rejects repeated tuples | Customer, day, shift and milk identify one delivery slot | Making day alone unique | Business identity can span multiple fields. |
 | One-to-one permits at most one related row per side | Refund.dueId prevents two payouts for a due | Using a nonunique link | A child primary key can also reference its parent. |
-| Decimal precision counts all digits and scale counts fractional places | Decimal(18,2) holds 16 whole digits and paise | Using JavaScript Number for money | I calculate in decimal and round once per line. |
+| Decimal precision counts all digits and scale counts fractional places | Decimal(18,2) holds 16 whole digits and paise | Using JavaScript Number for money | I calculate in decimal and apply ROUND_HALF_UP once to the aggregate customer payable in whole PKR. |
 | Historical preservation keeps original evidence | Payment snapshots support accurate reprints | Rebuilding receipts at new rates | Corrections add evidence without rewriting issued receipts. |
 | Customer ledger combines financial events per person | A payment reduces debt across all months | Subtracting cash change again | I aggregate each source once and reserve refunds separately. |
 | Schema migration is a versioned structural change | A future migration creates Attendance and its slot index | Deploying unreviewed generated SQL | I inspect and test changes before applying them. |

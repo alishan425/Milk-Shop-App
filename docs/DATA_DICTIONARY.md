@@ -107,7 +107,7 @@ Versioned daily price pair. Without it day-effective selection and price evidenc
 
 One actual milk delivery or absence. Removing it destroys daily detail and the milk charge source.
 
-- **Columns** — `id String`, `day DateTime @db.Date`, `shift Shift`, `milk Milk`, `planned Decimal? @db.Decimal(12,3)`, `lastPositive Decimal? @db.Decimal(12,3)`, `delivered Decimal @db.Decimal(12,3)`, `rate Decimal? @db.Decimal(18,4)`, `charge Decimal @db.Decimal(18,2)`, `version Int`, `createdAt DateTime @db.Timestamptz(3)`, `updatedAt DateTime @db.Timestamptz(3)`, `customerId String`, `priceId String?`
+- **Columns** — `id String`, `day DateTime @db.Date`, `shift Shift`, `milk Milk`, `planned Decimal? @db.Decimal(12,3)`, `lastPositive Decimal? @db.Decimal(12,3)`, `delivered Decimal @db.Decimal(12,3)`, `rate Decimal? @db.Decimal(18,4)`, `charge Decimal @db.Decimal(30,7)`, `version Int`, `createdAt DateTime @db.Timestamptz(3)`, `updatedAt DateTime @db.Timestamptz(3)`, `customerId String`, `priceId String?`
 - **Primary key** — id
 - **Foreign keys** — customerId → Customer.id (deliveries), priceId → MilkPrice.id (deliveries, optional)
 - **Rules and access paths** — Customer/day/shift/milk prevents duplicates and supports customer date ranges. Day/shift/milk supports daily roster. priceId finds affected deliveries. Increment version to reject stale corrections.
@@ -140,7 +140,7 @@ One purchase event. Without it line grouping, receipt ownership and retry identi
 
 A priced basket entry. Without it historical product detail and the extra charge source disappear.
 
-- **Columns** — `position Int`, `itemName String`, `kind ItemKind`, `unit String?`, `quantity Decimal @db.Decimal(18,6)`, `rate Decimal @db.Decimal(18,4)`, `charge Decimal @db.Decimal(18,2)`, `saleId String`, `itemId String?`
+- **Columns** — `position Int`, `itemName String`, `kind ItemKind`, `unit String?`, `quantity Decimal @db.Decimal(18,6)`, `rate Decimal @db.Decimal(18,4)`, `charge Decimal @db.Decimal(36,10)`, `saleId String`, `itemId String?`
 - **Primary key** — @@id([saleId, position])
 - **Foreign keys** — saleId → Sale.id (lines), itemId → AdditionalItem.id (lines, optional)
 - **Rules and access paths** — Composite PK preserves order and repeated products. itemId supports usage checks. A missing historical unit is unknown.
@@ -192,8 +192,8 @@ A liability created by one customer-specific correction. Preserve it independent
 
 Immutable full payout with customer and original correction through the obligation.
 
-- **Columns** — dueId String PK and FK → RefundDue.id, amount Decimal(18,2), reason String, requestKey String unique, actorId String FK → Staff.userId, day Date, postedAt Timestamptz(3)
-- **Rules and access paths** — Day supports payout reports. One payout per due, retry by request key. Require enabled admin and exact due amount.
+- **Columns** — dueId String PK and part of FK → RefundDue.id, amount Decimal(18,2), reason String, requestKey String unique, actorId String FK → Staff.userId, day Date, postedAt Timestamptz(3)
+- **Rules and access paths** — Composite FK (dueId, amount) targets RefundDue unique (id, amount) with restricted updates and deletes. Prisma also requires unique (dueId, amount) on Refund for this one-to-one reference. The dueId primary key alone limits payout count. Day supports payout reports. One payout per due, retry by request key. Require enabled admin and exact due amount.
 - **Example** — U1 pays D1 once for Rs. 240 after delivery correction.
 
 ## 19. AuditLog
@@ -218,6 +218,10 @@ One disposition per source version and logical part. Without it repeated imports
 - **Source** — All allowlisted source paths and indexed array elements
 - **Example** — payments/X, revision digest h1, part document, LINKED to Payment R1
 
+## Financial precision
+
+Attendance.charge holds all seven decimal places of litres times rate. SaleLine.charge holds all ten places of quantity times rate. Aggregate before whole-PKR ROUND_HALF_UP. Settlement columns retain two decimal places for historical evidence. Validate new whole-rupee settlement amounts before storage and reject overflow. Preserve legacy exceptions for reconciliation. See [ledger rules](FINANCIAL_BUSINESS_RULES.md).
+
 ## Enforcement beyond the Prisma block
 
 The schema declares keys and indexes. Additional controls below are proposals for a later reviewed migration. No SQL is executed here.
@@ -229,7 +233,7 @@ The schema declares keys and indexes. Additional controls below are proposals fo
 | PostgreSQL CHECK | Sale position and quantity positive, charge and rate nonnegative. Require a positive divisor for amount-based input. Bill month is day one. Payment applied > 0. Received and change must be jointly absent for unknown imports or jointly present, nonnegative and received = applied + change. For new noncash tenders require zero change. Require paired pre/post debt or both unknown for legacy. Before minus applied equals after, both nonnegative. Reversal, obligation and payout amounts positive, reasons nonblank. |
 | Range exclusion | Half-open date ranges [startsOn, endsBefore) for the same customer, shift and milk cannot overlap. Prefer GiST exclusion with btree_gist if authorized on Neon. Otherwise serialize schedule edits on Customer and test intersections in the transaction. |
 | Conditional and expression indexes | Canonicalize email at intake. A filtered unique invitation index on normalized email where consumedAt and revokedAt are both null needs custom SQL in this design. No clock-dependent predicate. If shared households are allowed, keep address index nonunique. For measured infix search consider pg_trgm on normalized name. B-tree order alone cannot speed arbitrary contains searches. |
-| Deferred constraint trigger or locked service | Require refund amount equal to due and correction targeting that customer. Cap cumulative reversals at payment applied and review overlap with liabilities. Each posted sale has a line. Tie live payment, price, sale and correction actors to enabled staff. Cross-row sums cannot be ordinary CHECKs. Reject simultaneous invitation consumption and revocation. |
+| Deferred constraint trigger or locked service | Verify the correction targets that customer and authorize a full payout under lock. Cap cumulative reversals at payment applied and review overlap with liabilities. Each posted sale has a line. Tie live payment, price, sale and correction actors to enabled staff. Cross-row sums cannot be ordinary CHECKs. Reject simultaneous invitation consumption and revocation. |
 | Restricted writers and audit | Ensure import-only null exceptions never become writable through a user API. Protect immutable price versions, sale evidence, payments, refund events and snapshots through grants and reviewed triggers. Corrections and source changes share the same transaction. Validate audit and mapping targets by entity-specific lookup. Polymorphic text keys have no native FK. |
 
 Do not duplicate the automatic B-tree underlying a unique key. Add indexes for rare actor or reviewer joins only after measuring. A whole-shop monthly attendance report uses the day-leading index with a half-open range. Pre-aggregate sales, milk and payments independently before joining customers to avoid multiplying facts.

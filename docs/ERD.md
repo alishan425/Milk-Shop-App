@@ -141,7 +141,7 @@ erDiagram
 
 ## Attendance and pricing
 
-The selected price version supplies both tariffs. The attendance row stores the applied rate and rounded charge. Select the schedule by customer, day, shift and milk. Missing evidence may leave priceId null.
+The selected price version supplies both tariffs. The attendance row stores the applied rate and exact charge. Select the schedule by customer, day, shift and milk. Missing evidence may leave priceId null.
 
 ```mermaid
 erDiagram
@@ -204,7 +204,7 @@ erDiagram
 
 ## Billing and payments
 
-Payments settle customer debt. RefundDue references the audit event that created the obligation. Only one Refund can settle it. SaleLine belongs to exactly one sale. Each posted sale needs at least one line. Compute bill membership by matching customer and calendar month on Attendance.day or Sale.day. This derived match does not introduce a second charge or an FK.
+Payments settle customer debt. RefundDue references the audit event that created the obligation. Only one Refund can settle it. The composite reference includes the amount to require a full payout. SaleLine belongs to exactly one sale. Each posted sale needs at least one line. Compute bill membership by matching customer and calendar month on Attendance.day or Sale.day. This derived match does not introduce a second charge or an FK.
 
 ```mermaid
 erDiagram
@@ -303,7 +303,7 @@ erDiagram
     }
     Refund {
         String dueId PK, FK
-        Decimal amount
+        Decimal amount FK
         String reason
         String requestKey UK
         String actorId FK
@@ -333,7 +333,7 @@ erDiagram
 
     Customer ||..o{ RefundDue : "customerId"
     AuditLog ||..o| RefundDue : "correctionId"
-    RefundDue ||--o| Refund : "dueId"
+    RefundDue ||--o| Refund : "dueId, amount"
     Staff ||..o{ Refund : "actorId"
     Payment ||..o{ PaymentReversal : "paymentId"
     Staff ||..o{ PaymentReversal : "actorId"
@@ -416,7 +416,7 @@ erDiagram
     }
     Refund {
         String dueId PK, FK
-        Decimal amount
+        Decimal amount FK
         String reason
         String requestKey UK
         String actorId FK
@@ -461,7 +461,7 @@ erDiagram
 
     Customer ||..o{ RefundDue : "customerId"
     AuditLog ||..o| RefundDue : "correctionId"
-    RefundDue ||--o| Refund : "dueId"
+    RefundDue ||--o| Refund : "dueId, amount"
     Staff ||..o{ Refund : "actorId"
     Payment ||..o{ PaymentReversal : "paymentId"
     Staff ||..o{ PaymentReversal : "actorId"

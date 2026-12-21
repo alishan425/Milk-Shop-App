@@ -46,3 +46,8 @@ Milk charges of Rs. 800 and additional items of Rs. 150 make a combined bill of 
 | Change own role | Deny by default | No |
 
 Employee field and report allowlists need explicit definition before release. Never allow role or activation changes via profile edits. See [financial procedures](FINANCIAL_BUSINESS_RULES.md).
+
+## Final financial decisions
+
+- Aggregate exact milk and item charges across the customer account. Round only the final payable to whole PKR using ROUND_HALF_UP. Use exact Decimal arithmetic throughout. Apply the [same calculation](FINANCIAL_BUSINESS_RULES.md) to billing, balances, receipts and reports. Preserve original Firebase evidence.
+- Only authorized administrators may pay a refund obligation, once and in full. Partial payouts are prohibited. Keep the original payment, correction and complete payout audit trail.
