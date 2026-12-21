@@ -8,7 +8,7 @@ Examples are fictional fragments, never credentials. Field lists below are physi
 
 Login identity. Without it sessions and staff have no trusted subject.
 
-- **Columns** — `id String`, `name String`, `email String`, `emailVerified Boolean`, `image String?`, `twoFactorEnabled Boolean?`, `createdAt DateTime @db.Timestamptz(3)`, `updatedAt DateTime @db.Timestamptz(3)`
+- **Columns** — `id String`, `name String`, `email String`, `emailVerified Boolean`, `image String?`, `createdAt DateTime @db.Timestamptz(3)`, `updatedAt DateTime @db.Timestamptz(3)`
 - **Primary key** — id
 - **Foreign keys** — None
 - **Rules and access paths** — Unique normalized email prevents login ambiguity. Preserve the original casing in the archive.
@@ -48,18 +48,7 @@ Temporary challenges and resets. Removing it breaks the database-backed recovery
 - **Source** — Fresh Better Auth requests
 - **Example** — V1, reset challenge, expires 09:15
 
-## 5. TwoFactor
-
-Second-factor enrollment and recovery. Removing it prevents authenticator verification.
-
-- **Columns** — `id String`, `secret String`, `backupCodes String`, `verified Boolean`, `failedVerificationCount Int`, `lockedUntil DateTime? @db.Timestamptz(3)`, `userId String`
-- **Primary key** — id
-- **Foreign keys** — userId → User.id (factors)
-- **Rules and access paths** — userId supports enrollment lookup. Protect secret and backupCodes, never include in application projections.
-- **Source** — Fresh enrollment only
-- **Example** — F1 for U1, verified, zero failures
-
-## 6. Staff
+## 5. Staff
 
 Only enabled staff may exercise a role. Without this row a login cannot establish shop authority.
 
@@ -70,7 +59,7 @@ Only enabled staff may exercise a role. Without this row a login cannot establis
 - **Source** — users/{uid}, verified claims and owner roster
 - **Example** — U1, ADMIN, enabled, old UID L1
 
-## 7. Invitation
+## 6. Invitation
 
 Administrator-issued account setup. Without the approval record self-provisioning or replay is harder to prevent.
 
@@ -81,7 +70,7 @@ Administrator-issued account setup. Without the approval record self-provisionin
 - **Source** — Approved roster or new admin action
 - **Example** — I1 issued by U1 to staff@example.invalid, EMPLOYEE, expires 09:30
 
-## 8. Customer
+## 7. Customer
 
 Persistent milk customer identity. Without it payments and report history lose their subject.
 
@@ -92,7 +81,7 @@ Persistent milk customer identity. Without it payments and report history lose t
 - **Source** — customers/{id}
 - **Example** — C1, Sara, 03000000000, Badar Block, 07A, active
 
-## 9. MilkSchedule
+## 8. MilkSchedule
 
 Effective default for one delivery slot. Without it the app cannot restore planned quantities or reconstruct past plans.
 
@@ -103,7 +92,7 @@ Effective default for one delivery slot. Without it the app cannot restore plann
 - **Source** — customers shift/litres or mixed quantities
 - **Example** — H1, C1, MORNING, MAJAH, 2.500 from 2026-11-01
 
-## 10. MilkPrice
+## 9. MilkPrice
 
 Versioned daily price pair. Without it day-effective selection and price evidence are lost.
 
@@ -114,7 +103,7 @@ Versioned daily price pair. Without it day-effective selection and price evidenc
 - **Source** — milkPrices/{id}
 - **Example** — P1, 2026-11-01, revision 1, Majah 240, Goka 200
 
-## 11. Attendance
+## 10. Attendance
 
 One actual milk delivery or absence. Removing it destroys daily detail and the milk charge source.
 
@@ -125,7 +114,7 @@ One actual milk delivery or absence. Removing it destroys daily detail and the m
 - **Source** — attendances and verified nested attendance
 - **Example** — D1, C1, Nov 1 morning Majah, planned 2.5, delivered 2, rate 240, charge 480, P1
 
-## 12. AdditionalItem
+## 11. AdditionalItem
 
 Current catalog and unit rate. Without it staff cannot select products consistently.
 
@@ -136,7 +125,7 @@ Current catalog and unit rate. Without it staff cannot select products consisten
 - **Source** — additionalItems
 - **Example** — Y1, yogurt, WEIGHT, kg, 300, active
 
-## 13. Sale
+## 12. Sale
 
 One purchase event. Without it line grouping, receipt ownership and retry identity are lost.
 
@@ -147,7 +136,7 @@ One purchase event. Without it line grouping, receipt ownership and retry identi
 - **Source** — additionalTransactions document
 - **Example** — T1 for C1 on Nov 1 by U1
 
-## 14. SaleLine
+## 13. SaleLine
 
 A priced basket entry. Without it historical product detail and the extra charge source disappear.
 
@@ -158,9 +147,9 @@ A priced basket entry. Without it historical product detail and the extra charge
 - **Source** — additionalTransactions.transactions[i]
 - **Example** — T1 position 1, Y1 yogurt, 0.5 kg at 300, charge 150
 
-## 15. MonthlyBill
+## 14. MonthlyBill
 
-Monthly grouping and finalization state. Without it there is no durable close event or allocation target.
+Monthly grouping and finalization state. Without it there is no durable close event.
 
 - **Columns** — `id String`, `month DateTime @db.Date`, `finalizedAt DateTime? @db.Timestamptz(3)`, `customerId String`
 - **Primary key** — id
@@ -169,38 +158,43 @@ Monthly grouping and finalization state. Without it there is no durable close ev
 - **Source** — billings and nested billings plus source months
 - **Example** — B1 for C1, 2026-11-01, open
 
-## 16. Payment
+## 15. Payment
 
 One immutable payment and receipt. Without it cash handling and receipt reprints lose their evidence.
 
-- **Columns** — `id String`, `receiptNo String`, `requestKey String`, `method PayMethod`, `externalRef String?`, `received Decimal? @db.Decimal(18,2)`, `applied Decimal @db.Decimal(18,2)`, `change Decimal? @db.Decimal(18,2)`, `cashierLabel String?`, `day DateTime @db.Date`, `paidAt DateTime @db.Timestamptz(3)`, `receiptSnapshot Json?`, `customerId String`, `cashierId String?`
+- **Columns** — `id String`, `receiptNo String`, `requestKey String`, `method PayMethod`, `externalRef String?`, `received Decimal? @db.Decimal(18,2)`, `applied Decimal @db.Decimal(18,2)`, `change Decimal? @db.Decimal(18,2)`, `balanceBefore Decimal? @db.Decimal(18,2)`, `balanceAfter Decimal? @db.Decimal(18,2)`, `cashierLabel String?`, `day DateTime @db.Date`, `paidAt DateTime @db.Timestamptz(3)`, `receiptSnapshot Json?`, `customerId String`, `cashierId String?`
 - **Primary key** — id
 - **Foreign keys** — customerId → Customer.id (payments), cashierId → Staff.userId (payments, optional)
 - **Rules and access paths** — Unique receiptNo for retrieval, requestKey for retries and method/reference for provider confirmations. Customer/day/paidAt orders history. Snapshot holds the issued breakdown.
 - **Source** — payments and nested payments reconciled
 - **Example** — R1 C1 cash 700 received, 630 applied, 70 returned, cashier U1
 
-## 17. PaymentAllocation
+## 16. PaymentReversal
 
-Optional signed assignment between payment and invoice. Without it cross-month settlement cannot be explained.
+Records an erroneous payment reversal. Without it corrections would overwrite cash history.
 
-- **Columns** — `id String`, `delta Decimal @db.Decimal(18,2)`, `eventKey String`, `postedAt DateTime @db.Timestamptz(3)`, `paymentId String`, `billId String`
-- **Primary key** — id
-- **Foreign keys** — paymentId → Payment.id (allocations), billId → MonthlyBill.id (allocations)
-- **Rules and access paths** — eventKey prevents repeated allocation. Payment/time and bill/time support both sides of the relationship. Counter-entry releases assignment.
-- **Source** — Verified allocations only or new approved distribution
-- **Example** — A10, R1 to B1, +630
-
-## 18. PaymentCorrection
-
-Records a real refund or erroneous payment reversal. Without it corrections would overwrite cash history.
-
-- **Columns** — `id String`, `kind CorrectionKind`, `amount Decimal @db.Decimal(18,2)`, `reason String`, `requestKey String`, `day DateTime @db.Date`, `postedAt DateTime @db.Timestamptz(3)`, `paymentId String`, `actorId String`
+- **Columns** — `id String`, `amount Decimal @db.Decimal(18,2)`, `reason String`, `requestKey String`, `day DateTime @db.Date`, `postedAt DateTime @db.Timestamptz(3)`, `paymentId String`, `actorId String`
 - **Primary key** — id
 - **Foreign keys** — paymentId → Payment.id (corrections), actorId → Staff.userId (corrections)
 - **Rules and access paths** — Unique requestKey prevents repeated correction. Payment/time bounds aggregate releases. Only after review.
 - **Source** — New authorized corrections or individually verified legacy evidence
 - **Example** — K1, R1, REVERSAL, 30, duplicate portion, U1
+
+## 17. RefundDue
+
+A liability created by one customer-specific correction. Preserve it independently of later charges.
+
+- **Columns** — id String PK, customerId String FK → Customer.id, correctionId BigInt unique FK → AuditLog.id, amount Decimal(18,2), createdAt Timestamptz(3)
+- **Rules and access paths** — Customer/time lists obligations. Unique correction prevents duplicate liabilities. A missing payout means pending.
+- **Example** — C1 correction 42 creates D1 for Rs. 240.
+
+## 18. Refund
+
+Immutable full payout with customer and original correction through the obligation.
+
+- **Columns** — dueId String PK and FK → RefundDue.id, amount Decimal(18,2), reason String, requestKey String unique, actorId String FK → Staff.userId, day Date, postedAt Timestamptz(3)
+- **Rules and access paths** — Day supports payout reports. One payout per due, retry by request key. Require enabled admin and exact due amount.
+- **Example** — U1 pays D1 once for Rs. 240 after delivery correction.
 
 ## 19. AuditLog
 
@@ -226,16 +220,16 @@ One disposition per source version and logical part. Without it repeated imports
 
 ## Enforcement beyond the Prisma block
 
-These are proposed controls for a later reviewed migration. No SQL is executed here.
+The schema declares keys and indexes. Additional controls below are proposals for a later reviewed migration. No SQL is executed here.
 
 | Enforcement | Invariants and purpose |
 |---|---|
 | Native PK, UNIQUE and FK | Each primary key also supplies lookup by identity. Restrict deletes, deny runtime DELETE on historical entities and retain disabled identities. Never expose an endpoint for physical customer removal. Permit explicit expiry of auth sessions and challenges. |
 | PostgreSQL CHECK | Schedule litres > 0 and end absent or strictly after start. Revision and attendance version > 0. Delivered and planned litres ≥ 0, lastPositive > 0 if present. Milk rates positive. Zero delivered implies zero charge. Quantities and amounts finite. Reject invalid scales before conversion. |
-| PostgreSQL CHECK | Sale position and quantity positive, charge and rate nonnegative. Require a positive divisor for amount-based input. Bill month is day one. Payment applied > 0. Received and change must be jointly absent for unknown imports or jointly present, nonnegative and received = applied + change. For new noncash tenders require zero change. Allocation delta nonzero, correction amount positive, reasons nonblank. |
+| PostgreSQL CHECK | Sale position and quantity positive, charge and rate nonnegative. Require a positive divisor for amount-based input. Bill month is day one. Payment applied > 0. Received and change must be jointly absent for unknown imports or jointly present, nonnegative and received = applied + change. For new noncash tenders require zero change. Require paired pre/post debt or both unknown for legacy. Before minus applied equals after, both nonnegative. Reversal, obligation and payout amounts positive, reasons nonblank. |
 | Range exclusion | Half-open date ranges [startsOn, endsBefore) for the same customer, shift and milk cannot overlap. Prefer GiST exclusion with btree_gist if authorized on Neon. Otherwise serialize schedule edits on Customer and test intersections in the transaction. |
 | Conditional and expression indexes | Canonicalize email at intake. A filtered unique invitation index on normalized email where consumedAt and revokedAt are both null needs custom SQL in this design. No clock-dependent predicate. If shared households are allowed, keep address index nonunique. For measured infix search consider pg_trgm on normalized name. B-tree order alone cannot speed arbitrary contains searches. |
-| Deferred constraint trigger or locked service | Allocation payment and bill must share customer. Sum signed allocations per payment and per bill after all changes. Enforce limits from financial rules. Each posted sale has a line. Tie live payment, price, sale and correction actors to enabled staff. Cross-row sums cannot be ordinary CHECKs. Reject simultaneous invitation consumption and revocation. |
-| Restricted writers and audit | Ensure import-only null exceptions never become writable through a user API. Protect immutable price versions, sale evidence, payments, signed events and snapshots through grants and reviewed triggers. Corrections and source changes share the same transaction. Validate audit and mapping targets by entity-specific lookup. Polymorphic text keys have no native FK. |
+| Deferred constraint trigger or locked service | Require refund amount equal to due and correction targeting that customer. Cap cumulative reversals at payment applied and review overlap with liabilities. Each posted sale has a line. Tie live payment, price, sale and correction actors to enabled staff. Cross-row sums cannot be ordinary CHECKs. Reject simultaneous invitation consumption and revocation. |
+| Restricted writers and audit | Ensure import-only null exceptions never become writable through a user API. Protect immutable price versions, sale evidence, payments, refund events and snapshots through grants and reviewed triggers. Corrections and source changes share the same transaction. Validate audit and mapping targets by entity-specific lookup. Polymorphic text keys have no native FK. |
 
 Do not duplicate the automatic B-tree underlying a unique key. Add indexes for rare actor or reviewer joins only after measuring. A whole-shop monthly attendance report uses the day-leading index with a half-open range. Pre-aggregate sales, milk and payments independently before joining customers to avoid multiplying facts.

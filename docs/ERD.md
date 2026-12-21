@@ -1,6 +1,6 @@
 # Milk shop relationships
 
-Phase 3B proposal at f32ab49. [Dictionary](DATA_DICTIONARY.md) · [Schema](DATABASE_DESIGN.md) · [Financial logic](FINANCIAL_BUSINESS_RULES.md)
+Phase 3C schema definitions. [Dictionary](DATA_DICTIONARY.md) · [Schema](DATABASE_DESIGN.md) · [Financial logic](FINANCIAL_BUSINESS_RULES.md)
 
 Read each edge from parent to child. Exactly one is ||, zero or one is o| or |o, and zero or more is o{. Dashed lines indicate an independent child identity. Solid lines identify a child by a parent key. PK means primary key, FK foreign key and UK individually unique. Composite rules are in the schema. Optional actors accommodate incomplete legacy evidence. New staff actions always require verified identity.
 
@@ -16,7 +16,7 @@ erDiagram
         String email UK
         Boolean emailVerified
         String image
-        Boolean twoFactorEnabled
+
         DateTime createdAt
         DateTime updatedAt
     }
@@ -53,15 +53,6 @@ erDiagram
         DateTime createdAt
         DateTime updatedAt
     }
-    TwoFactor {
-        String id PK
-        String secret
-        String backupCodes
-        Boolean verified
-        Int failedVerificationCount
-        DateTime lockedUntil
-        String userId FK
-    }
     Staff {
         String userId PK, FK
         String firebaseUid UK
@@ -96,7 +87,7 @@ erDiagram
     }
     User ||..o{ Session : "userId"
     User ||..o{ Account : "userId"
-    User ||..o{ TwoFactor : "userId"
+
     User ||--o| Staff : "userId"
     Staff ||..o{ Invitation : "issuerId"
     User |o..o| Invitation : "recipientId"
@@ -213,7 +204,7 @@ erDiagram
 
 ## Billing and payments
 
-One payment can settle several bills and one bill can receive several payments through PaymentAllocation. SaleLine belongs to exactly one sale. Each posted sale needs at least one line. Compute bill membership by matching customer and calendar month on Attendance.day or Sale.day. This derived match does not introduce a second charge or an FK.
+Payments settle customer debt. RefundDue references the audit event that created the obligation. Only one Refund can settle it. SaleLine belongs to exactly one sale. Each posted sale needs at least one line. Compute bill membership by matching customer and calendar month on Attendance.day or Sale.day. This derived match does not introduce a second charge or an FK.
 
 ```mermaid
 erDiagram
@@ -294,6 +285,8 @@ erDiagram
         Decimal received
         Decimal applied
         Decimal change
+        Decimal balanceBefore
+        Decimal balanceAfter
         String cashierLabel
         DateTime day
         DateTime paidAt
@@ -301,17 +294,25 @@ erDiagram
         String customerId FK
         String cashierId FK
     }
-    PaymentAllocation {
+    RefundDue {
         String id PK
-        Decimal delta
-        String eventKey UK
-        DateTime postedAt
-        String paymentId FK
-        String billId FK
+        String customerId FK
+        BigInt correctionId FK, UK
+        Decimal amount
+        DateTime createdAt
     }
-    PaymentCorrection {
+    Refund {
+        String dueId PK, FK
+        Decimal amount
+        String reason
+        String requestKey UK
+        String actorId FK
+        DateTime day
+        DateTime postedAt
+    }
+    PaymentReversal {
         String id PK
-        CorrectionKind kind
+
         Decimal amount
         String reason
         String requestKey UK
@@ -328,15 +329,19 @@ erDiagram
     Customer ||..o{ MonthlyBill : "customerId"
     Customer ||..o{ Payment : "customerId"
     Staff |o..o{ Payment : "cashierId"
-    Payment ||..o{ PaymentAllocation : "paymentId"
-    MonthlyBill ||..o{ PaymentAllocation : "billId"
-    Payment ||..o{ PaymentCorrection : "paymentId"
-    Staff ||..o{ PaymentCorrection : "actorId"
+
+
+    Customer ||..o{ RefundDue : "customerId"
+    AuditLog ||..o| RefundDue : "correctionId"
+    RefundDue ||--o| Refund : "dueId"
+    Staff ||..o{ Refund : "actorId"
+    Payment ||..o{ PaymentReversal : "paymentId"
+    Staff ||..o{ PaymentReversal : "actorId"
 ```
 
 ## Complete database
 
-All 20 physical tables and 23 FK relationships. AuditLog entity keys and MigrationMapping target keys are validated logical references across entity types. They are deliberately excluded from the FK count. A receipt is a Payment snapshot. An issued bill version is an immutable AuditLog snapshot.
+All 20 models and 24 FK relationships. AuditLog entity keys and MigrationMapping target keys are validated logical references across entity types. They are deliberately excluded from the FK count. A receipt is a Payment snapshot. An issued bill version is an immutable AuditLog snapshot.
 
 ```mermaid
 erDiagram
@@ -355,10 +360,6 @@ erDiagram
     }
     Verification {
         String id PK
-    }
-    TwoFactor {
-        String id PK
-        String userId FK
     }
     Staff {
         String userId PK, FK
@@ -406,12 +407,23 @@ erDiagram
         String customerId FK
         String cashierId FK
     }
-    PaymentAllocation {
+    RefundDue {
         String id PK
-        String paymentId FK
-        String billId FK
+        String customerId FK
+        BigInt correctionId FK, UK
+        Decimal amount
+        DateTime createdAt
     }
-    PaymentCorrection {
+    Refund {
+        String dueId PK, FK
+        Decimal amount
+        String reason
+        String requestKey UK
+        String actorId FK
+        DateTime day
+        DateTime postedAt
+    }
+    PaymentReversal {
         String id PK
         String paymentId FK
         String actorId FK
@@ -430,7 +442,7 @@ erDiagram
     }
     User ||..o{ Session : "userId"
     User ||..o{ Account : "userId"
-    User ||..o{ TwoFactor : "userId"
+
     User ||--o| Staff : "userId"
     Staff ||..o{ Invitation : "issuerId"
     User |o..o| Invitation : "recipientId"
@@ -445,10 +457,14 @@ erDiagram
     Customer ||..o{ MonthlyBill : "customerId"
     Customer ||..o{ Payment : "customerId"
     Staff |o..o{ Payment : "cashierId"
-    Payment ||..o{ PaymentAllocation : "paymentId"
-    MonthlyBill ||..o{ PaymentAllocation : "billId"
-    Payment ||..o{ PaymentCorrection : "paymentId"
-    Staff ||..o{ PaymentCorrection : "actorId"
+
+
+    Customer ||..o{ RefundDue : "customerId"
+    AuditLog ||..o| RefundDue : "correctionId"
+    RefundDue ||--o| Refund : "dueId"
+    Staff ||..o{ Refund : "actorId"
+    Payment ||..o{ PaymentReversal : "paymentId"
+    Staff ||..o{ PaymentReversal : "actorId"
     Staff |o..o{ AuditLog : "actorId"
     Staff |o..o{ MigrationMapping : "reviewerId"
 ```

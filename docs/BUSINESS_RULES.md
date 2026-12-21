@@ -24,10 +24,25 @@ These rules describe the agreed target behavior. They do not certify that the cu
 
 Milk charges of Rs. 800 and additional items of Rs. 150 make a combined bill of Rs. 950. With no other outstanding charges or payments, receiving Rs. 1,000 means applying Rs. 950 and returning Rs. 50. The remaining balance is zero.
 
-## Proposals awaiting owner approval
+## Phase 3C owner decisions
 
-- Whether each day's current-month charges immediately increase the running outstanding balance.
-- Whether to allocate payments internally to the oldest invoice first (FIFO).
-- How to handle refunds when historical corrections reduce charges below amounts already paid. This is separate from returning change at the time of payment.
-- Which actions employees may perform.
-- Whether multi-factor authentication is mandatory for administrators, employees or both.
+16. Include recorded milk and additional sales daily, including this month. Allow settlement anytime. Display month name and year, separate milk and item charges, combined monthly totals, running month, lifetime charges and payments, combined outstanding and pending refunds. Closing a month adds no charge.
+17. Settle only at customer level. No FIFO, invoice assignments or inferred monthly payment statuses. Preserve genuine historical assignment evidence in the migration archive.
+18. Capture receipt ID, cashier, date, method, received, applied, change, before/after debt and immutable receipt breakdown. A later correction may create an independent refund obligation. Show pending refunds separately until an authorized administrator records payout with amount, reason, customer, correction and time. Never automatically pay, offset, write off or pay twice.
+19. Use email and password only, secure hashing, recovery, database sessions, revocation, login throttling and disabled-account checks. No two-factor plugin. Check enabled Staff and role on every server request. Deny unlisted actions by default. Record login history and privileged actions.
+
+| Action | Administrator | Employee |
+|---|---|---|
+| Add customer | Yes | Yes |
+| Edit details | Yes | Permitted fields only |
+| Activate or deactivate | Yes | No |
+| Record today's attendance | Yes | Yes |
+| Correct historical attendance or change prices | Yes | No |
+| Receive payments, print receipts, record item sales | Yes | Yes |
+| Issue refunds | Yes | No |
+| Individual reports | Yes | Permitted scope only |
+| Batch reports and complete revenue | Yes | No |
+| Manage staff and view administrative audit logs | Yes | No |
+| Change own role | Deny by default | No |
+
+Employee field and report allowlists need explicit definition before release. Never allow role or activation changes via profile edits. See [financial procedures](FINANCIAL_BUSINESS_RULES.md).

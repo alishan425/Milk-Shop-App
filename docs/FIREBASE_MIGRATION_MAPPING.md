@@ -1,6 +1,6 @@
 # Firebase migration mapping and reconciliation plan
 
-Design only, based on source at f32ab49. No live inventory, balances, account identities or duplicates were inspected. [Target schema](DATABASE_DESIGN.md) · [Dictionary](DATA_DICTIONARY.md) · [Finance](FINANCIAL_BUSINESS_RULES.md). Existing code is evidence about possible records, not proof that a document exists or a total is correct.
+Phase 3C schema mapping, based on the earlier source review. No live inventory, balances, account identities or duplicates were inspected. [Target schema](DATABASE_DESIGN.md) · [Dictionary](DATA_DICTIONARY.md) · [Finance](FINANCIAL_BUSINESS_RULES.md). Existing code is evidence about possible records, not proof that a document exists or a total is correct.
 
 ## Scope and provenance
 
@@ -22,7 +22,7 @@ The field names on the left refer to legacy inputs. Preserve unconsumed attribut
 
 | Source and identifying fields | Target and transformation | Evidence and conflicts |
 |---|---|---|
-| Firebase Auth UID, email, displayName, disabled, creation time, allowlisted roles and users/{uid} uid/email/name/role/createdAt/updatedAt | Recreate User through controlled setup. Staff.userId → User.id, Staff.firebaseUid = exact verified UID. ADMIN → ADMIN, USER → EMPLOYEE. Link both source paths to the profile. | Compare Firestore, claims, hardcoded login override and owner roster. Never automatically escalate. Unknown or disabled accounts remain blocked. Verify all 1–5 addresses can receive one-time links. No public signup. Re-enroll MFA. |
+| Firebase Auth UID, email, displayName, disabled, creation time, allowlisted roles and users/{uid} uid/email/name/role/createdAt/updatedAt | Recreate User through controlled setup. Staff.userId → User.id, Staff.firebaseUid = exact verified UID. ADMIN → ADMIN, USER → EMPLOYEE. Link both source paths to the profile. | Compare Firestore, claims, hardcoded login override and owner roster. Never automatically escalate. Unknown or disabled accounts remain blocked. Verify all 1–5 addresses can receive one-time links. No public signup. Email and password only. |
 | customers/{id} name, contact, block, houseNo, isActive, createdAt, updatedAt | Customer with original document ID. Preserve text and leading zeros. Review whitespace/case variants for search. Require a verified Boolean. | Main POST checks phone and address separately. Alternate route checks a triple. Flag phone/address collisions independently. Do not merge families by name or phone. Do not infer active from a missing flag. |
 | customers milkType, shift, litres | Positive single-variety default → MilkSchedule shift, milk and litres. Preserve original plan labels including Mix in archive. Derive the active varieties from plan rows. | Source has differing 0/1 fallbacks and integer truncation. Never replace a missing value with 1 or infer a lost fraction. Zero means no positive plan after review. |
 | majahMorning, majahEvening, gokaMorning, gokaEvening or older majahLitres/majahShift, gokaLitres/gokaShift | Expand up to four positive slots. If only an old pair exists, use its explicit shift. Compare versions when both exist. | Keep conflicting or incomplete plans for review. Only assign a historical start with evidence. Otherwise start at verified cutover business date. Never backfill six months of inactive attendance from a current plan. |
@@ -54,7 +54,7 @@ The primary handler in pages/api/billing/payment.js:851–1015 creates a nested 
 2. For one proven mirrored write, record one IMPORTED Payment and LINKED aliases, including the evidence for the decision. Never equate similar names, amounts, timestamps or even a receipt collision with proof. Keep distinct legitimate tenders regardless of equal amounts.
 3. Example: flat X and nested Y both say Rs. 500, receipt R7. A matching unique external confirmation and verified mirror provenance support one Rs. 500 payment, with both mappings. Nested Z for another Rs. 500 with an independent slip adds another Rs. 500. Without proof keep X and Y in REVIEW. The confirmed example totals Rs. 1,000, not Rs. 1,500.
 4. A conflicting receipt, two possible matches, unmatched provider transaction or unexplained negative old balance goes to owner review. Historical excess payments must retain their original evidence. Today's change rule cannot prove cash was returned in the past. Do not turn a balance difference into a synthetic refund, discount or payment.
-5. Generate a stable import request key from approved canonical source identity. Map verified allocations only. Unassigned payments reduce the combined account once. Never run a guessed FIFO allocation.
+5. Generate a stable import request key from approved canonical source identity. Keep historical assignments only as archived EVIDENCE with MigrationMapping. Apply the canonical payment once to the customer.
 
 ## Invoice and balance reconciliation
 
@@ -66,7 +66,7 @@ Compute source and destination reports independently. Use a separate reader over
 | Target coverage | Distinct approved canonical targets equal actual imported target keys per model. Include all inactive and zero-balance customers. Every legacy UID and financial source has a disposition. No unresolved orphan foreign keys or unreviewed drops. |
 | Milk | Count slots, zero rows and distinct dates separately. Sum litres and totalRs. Compare each top-level and nested bill's milk figures separately against canonical attendance. Compare bill counts and finalized status independently. |
 | Extras | Cross-check sum of item amounts, basket totals and additionalMonthly totals. Confirm whether any old invoice already bundled them before adding them once. |
-| Cash and settlement | Compare payment counts, receipt sets, gross applied by method/day, evidence of actual reversals, allocations and unexplained legacy credit. Each payment contributes once. Verify any recorded tender = applied + change. |
+| Cash and settlement | Compare payment counts, receipt sets, gross applied by method/day, evidence of actual reversals, historical assignments and unexplained legacy credit. Each payment contributes once. Verify any recorded tender = applied + change. |
 | Customer bridge | Show old list, history, monthly screen, receipt/cashbook and customer cache separately. Bridge each to approved opening evidence + canonical milk + extras − canonical applied + actual corrections. If history is complete opening is zero. Separate current eligibility differences, duplicate paths, missing sales and rounding. Do not introduce an unsupported opening entry. A proven uncovered opening requires explicit design approval before cutover. |
 | Independent sign-off | Compare every customer-month and each lifetime net under the same cutoff and eligibility. Verify shop totals only after individual checks. Require zero unexplained differences, zero blocking REVIEW records, signed decisions and a repeat import producing zero new postings. |
 
@@ -81,3 +81,9 @@ Compute source and destination reports independently. Use a separate reader over
 ## Future cutover gate
 
 Rehearse twice in an isolated target. Restore both backup types, freeze legacy writes, reconcile final deltas including deletions and obtain independent sign-off. Before new writes, rollback can return to the unchanged legacy app. After new writes, freeze, back up and reconcile every new operation before any reversal of systems. Prefer tested PostgreSQL recovery where safer. Retire Firebase credentials and resources only under a later explicit approval.
+
+## Phase 3C reconciliation bridge
+
+Preserve original balances and statements in the archive. Populate Payment.balanceBefore and balanceAfter only from reconciled evidence. Leave unknown snapshots null and record why. A legacy billing reference never creates a payment link to MonthlyBill. Reconstruct each running month from validated source charges, including the current month. Keep separate evidence for prior monthly statuses.
+
+For verified erroneous collections use PaymentReversal. For evidenced correction liabilities link RefundDue to a customer-specific AuditLog event. Import Refund only with verified payout, actor and obligation. Missing mandatory evidence, partial payouts, inconsistent balances or nonrepresentable legacy activity block cutover pending review. Compare debt and pending refunds independently per [ledger equations](FINANCIAL_BUSINESS_RULES.md). A matching net can hide two errors.
