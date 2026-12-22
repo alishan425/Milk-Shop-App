@@ -29,3 +29,7 @@ The [owner decisions](BUSINESS_RULES.md) govern. [Permission checks](../lib/auth
 - Managers can issue an invitation with an approved role. There is no self-service role editor. Activation changes reject self-targets. Use serializable transactions, abort on conflicts and reauthorize before retry.
 
 The existing Firebase APIs do not invoke these helpers yet. No new business endpoints were exposed. See [architecture and tests](AUTHENTICATION_ARCHITECTURE.md).
+
+## Phase 4C provisioning
+
+[Bootstrap](ACCOUNT_PROVISIONING.md) requires an authorized development operator at a local terminal. There is no HTTP bootstrap. Issuing an invitation requires staff.manage. Redeeming it requires the private token and matching recipient email. The recipient cannot choose a role. A disabled issuer cannot authorize redemption. No business API permissions changed.

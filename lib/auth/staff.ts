@@ -2,6 +2,7 @@ import "server-only"
 import { createHash, randomBytes, randomUUID } from "node:crypto"
 import { getDatabase } from "../database/client"
 import type { Prisma, StaffRole } from "../generated/prisma/client"
+import { staffEmail } from "./provisioning"
 import { AccessDenied, requirePermission } from "./authorization"
 
 async function manage<T>(headers: Headers, change: (tx: Prisma.TransactionClient, actor: string) => Promise<T>) {
@@ -16,8 +17,8 @@ async function manage<T>(headers: Headers, change: (tx: Prisma.TransactionClient
 // For a future trusted delivery worker only. Never log or return the token to a browser.
 export function inviteStaff(headers: Headers, address: string, role: StaffRole) {
   return manage(headers, async (tx, issuerId) => {
-    const email = address.trim().toLowerCase()
-    if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email) || !["ADMIN", "EMPLOYEE"].includes(role)) {
+    const email = staffEmail(address)
+    if (!["ADMIN", "EMPLOYEE"].includes(role)) {
       throw new Error("Invalid invitation")
     }
     if (await tx.user.findUnique({ where: { email } })) throw new Error("Account exists")

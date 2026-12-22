@@ -1,13 +1,11 @@
 // Development only. No fixture data or exception bodies may be printed.
-import { execFileSync, spawn } from "node:child_process"
+import { cleanFixtures, emptyAuth, verifyTarget } from "./development-auth-target"
+import { runProvisioningTests } from "./provisioning-cases"
+import { spawn } from "node:child_process"
 import { randomBytes, randomUUID, createHash } from "node:crypto"
-import { readFileSync } from "node:fs"
 import { createServer, request } from "node:http"
-import { loadEnvConfig } from "@next/env"
 import { apiResolver } from "next/dist/server/api-utils/node/api-resolver"
-import { Client } from "pg"
 import { hashPassword, verifyPassword } from "better-auth/crypto"
-import { developmentUrl } from "../lib/database/connection"
 import { getDatabase } from "../lib/database/client"
 import { basePath, getStaffAuth, localOrigin } from "../lib/auth/auth"
 import { currentStaff } from "../lib/auth/session"
@@ -24,7 +22,7 @@ const users = ["admin","employee","disabled","unlinked"].map(name => ({
 const [admin, employee, disabled, unlinked] = users
 const ids = users.map(u => u.id)
 const userId = { in: ids }
-const migration = "20261221133059_initial_schema"
+
 let stage = "configuration"
 let passed = 0
 function check(name: string, ok: unknown) {
@@ -35,37 +33,6 @@ function safeError(e: unknown) {
   const code = (e as { code?: string })?.code
   return code && /^(P\d{4}|[A-Z_]{3,24}|\d{5})$/.test(code) ? code : "check"
 }
-async function verifyTarget() {
-  if (execFileSync("git", ["branch","--show-current"], {encoding:"utf8"}).trim() !== "migration/neon-postgresql") throw Error()
-  loadEnvConfig(process.cwd(), true, { info() {}, error() { throw Error() } })
-  const secret = process.env.BETTER_AUTH_SECRET ?? ""
-  check("local configuration", process.version === "v24.24.0" && process.env.BETTER_AUTH_URL === localOrigin &&
-    secret.trim().length >= 32 && Math.log2(new Set(secret).size) * secret.length >= 120 &&
-    !process.env.BETTER_AUTH_SECRETS && !process.env.VERCEL && process.env.NODE_TLS_REJECT_UNAUTHORIZED !== "0" &&
-    !Object.keys(process.env).some(k => /^PG(HOST|HOSTADDR|PORT|DATABASE|SERVICE|OPTIONS|SSLMODE)$/i.test(k)))
-  const direct = developmentUrl("DIRECT_URL")
-  const pool = developmentUrl("DATABASE_URL")
-  check("allowlisted endpoint pair", new URL(pool).hostname.replace("-pooler.", ".") === new URL(direct).hostname)
-  const sql = readFileSync("prisma/migrations/"+migration+"/migration.sql","utf8")
-  const checksums = [sql,sql.replaceAll("\r\n","\n")].map(s => createHash("sha256").update(s).digest("hex"))
-  for (const url of [direct,pool]) {
-    const c = new Client({connectionString:url,enableChannelBinding:true,connectionTimeoutMillis:15000})
-    try {
-      await c.connect()
-      await c.query("BEGIN READ ONLY")
-      const [r] = (await c.query(`SELECT current_database()='milk_shop' AND current_schema()='public'
-        AND current_setting('server_version_num')::int=180007 AS ok,
-        (SELECT count(*) FROM pg_tables WHERE schemaname='public' AND tablename IN
-         ('user','account','session','verification','Staff','Invitation','AuditLog')) AS tables`)).rows
-      const rows = (await c.query(`SELECT migration_name,checksum,finished_at,rolled_back_at FROM public."_prisma_migrations"`)).rows
-      check(url===direct?"direct read-only target":"pooled read-only target", r.ok && r.tables==="7" &&
-        rows.length===1 && rows[0].migration_name===migration && checksums.includes(rows[0].checksum) &&
-        rows[0].finished_at && !rows[0].rolled_back_at)
-      await c.query("ROLLBACK")
-    } finally { await c.end() }
-  }
-}
-
 // Run only the real Pages API module through the installed Next.js resolver.
 const server = createServer((req,res) => {
   if (req.headers.host !== new URL(localOrigin).host) { res.writeHead(403).end(); return }
@@ -140,32 +107,47 @@ with sync_playwright() as p:
 }
 
 async function run() {
-  await verifyTarget()
+  await verifyTarget(check)
   const db = getDatabase()
-  const counts = () => db.$transaction([
-    db.user.count(),db.account.count(),db.session.count(),db.staff.count(),
-    db.invitation.count(),db.auditLog.count(),db.verification.count(),
-  ])
   let created = false
-  let baseline: number[] = []
   try {
     stage = "preflight"
-    baseline = await counts()
-    check("empty isolated auth baseline",baseline.every(n=>n===0))
+    check("empty isolated auth baseline",await emptyAuth(db))
     const auth = getStaffAuth()
     const ctx = await auth.$context
     check("Prisma adapter, origin and base path",ctx.adapter.id==="prisma" &&
       new URL(ctx.baseURL).origin===localOrigin && new URL(ctx.baseURL).pathname===basePath)
     stage = "bind"
     await new Promise<void>((resolve,reject)=>server.once("error",reject).listen(3000,"127.0.0.1",resolve))
+    if (process.argv[2] === "--cleanup-probe") {
+      stage = "cleanup probe"
+      const interrupted = new Error("Controlled test interruption")
+      let caught = false
+      try {
+        await runProvisioningTests(http, (label, ok) => {
+          if (!ok) throw new Error("Probe setup failed")
+          if (label === "employee login and session") throw interrupted
+        })
+      } catch (error) {
+        if (error !== interrupted) throw error
+        caught = true
+      }
+      check("interrupted test restored all seven tables", caught && await emptyAuth(db))
+      return
+    }
+    if (process.argv[2] === "--provisioning") {
+      stage = "provisioning"
+      await runProvisioningTests(http, check)
+      return
+    }
     stage = "fixtures"
     const hashes = await Promise.all(users.map(u=>hashPassword(u.password)))
-    await db.$transaction(users.map((u,i)=>db.user.create({data:{
+    created=true
+    await db.$transaction(async tx=>Promise.all(users.map((u,i)=>tx.user.create({data:{
       id:u.id,name:"Synthetic",email:u.email,emailVerified:true,
       accounts:{create:{id:u.id+"-credential",accountId:u.id,providerId:"credential",password:hashes[i]}},
       ...(u===unlinked?{}:{staff:{create:{role:u===admin?"ADMIN":"EMPLOYEE",enabled:u!==disabled}}}),
-    }})))
-    created=true
+    }}))), {timeout:30000,maxWait:15000})
     const roles=await db.staff.findMany({where:{userId}})
     check("active administrator",roles.some(r=>r.userId===admin.id && r.role==="ADMIN" && r.enabled))
     check("active employee",roles.some(r=>r.userId===employee.id && r.role==="EMPLOYEE" && r.enabled))
@@ -271,16 +253,7 @@ async function run() {
     try {
       if(server.listening) await new Promise<void>(resolve=>server.close(()=>resolve()))
       if(created) {
-        // These four IDs were inserted together in this run. No global cleanup.
-        await db.$transaction([
-          db.session.deleteMany({where:{userId}}),
-          db.invitation.deleteMany({where:{issuerId:admin.id,email:{in:[email("invitation"),email("race")]}}}),
-          db.auditLog.deleteMany({where:{actorId:userId,action:{in:["staff.login","staff.invite","staff.activation"]}}}),
-          db.account.deleteMany({where:{userId}}),
-          db.staff.deleteMany({where:{userId}}),
-          db.user.deleteMany({where:{id:userId}}),
-        ])
-        check("clean baseline restored",(await counts()).every((n,i)=>n===baseline[i]))
+        check("clean baseline restored",await cleanFixtures([...users.map(u=>u.email),email("invitation"),email("race"),email("signup")]))
       }
     } finally { await db.$disconnect() }
   }

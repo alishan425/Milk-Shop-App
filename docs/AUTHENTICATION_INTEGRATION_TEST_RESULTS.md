@@ -1,5 +1,7 @@
 # Phase 4B · Live staff authentication
 
+**Phase 4C update.** The historical S1 and S2 skips below were resolved by live [provisioning checks](ACCOUNT_PROVISIONING.md). Keep the Phase 4B counts as originally run.
+
 Development only, 2026-12-22. Source 9085b5b on migration/neon-postgresql. See [architecture](AUTHENTICATION_ARCHITECTURE.md) and [permissions](AUTHORIZATION_MATRIX.md).
 
 ## Prerequisites and execution

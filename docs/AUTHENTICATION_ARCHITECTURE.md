@@ -1,4 +1,4 @@
-# Better Auth backend · Phase 4A
+# Better Auth backend · Phases 4A and 4C
 
 Development only. Existing Firebase login, context and business endpoints stay in place. No real accounts, new tables or schema migrations. [Permissions](AUTHORIZATION_MATRIX.md) and [original database design](DATABASE_DESIGN.md).
 
@@ -37,6 +37,7 @@ Paste into the BETTER_AUTH_SECRET entry locally, clear the clipboard and restart
 
 | Method and suffix under /api/staff-auth | Behavior |
 |---|---|
+| POST /redeem-invitation | Validate the administrator-issued invitation and create a staff identity atomically. No automatic session. |
 | POST /sign-in/email | Verify credentials, require enabled Staff, create a database session, audit login and return success with cookie |
 | GET /get-session | Return only staff userId and role after fresh lookup, or 401 |
 | POST /sign-out | End current session and clear cookie |
@@ -44,7 +45,7 @@ Paste into the BETTER_AUTH_SECRET entry locally, clear the clipboard and restart
 
 Registration is disabled in Better Auth and excluded from the route list. No login bypass, default password, social login, 2FA, or public recovery route. Legacy /api/auth endpoints remain independent. The signing secret and raw session JSON stay server-side. Cookies are HttpOnly, SameSite=Lax, host-only, with a dedicated prefix. Secure is configured for production but the existing database guard and local host policy block production use. Eight-hour session expiry with a one-hour update interval is configured. No cookie session cache. The application rechecks Staff on each protected operation. Generic HTTP failures avoid revealing account status. Rate limits are per process, 100 requests per minute and five email sign-ins per minute per peer. The direct socket address replaces any submitted peer header.
 
-[Server staff operations](../lib/auth/staff.ts) recheck an enabled administrator inside serializable transactions. Invitations replace pending invites for the address, expire in 30 minutes and store only a digest. The raw token is for a future trusted delivery service. State changes revoke sessions and audit the operation. No management route or invitation redemption endpoint exists. First administrator bootstrap and account creation require a future approved workflow. Preserve verified Firebase UIDs, addresses and roles for the 1–5 accounts via Staff.firebaseUid. Use expiring single-use links and fresh passwords. Never transfer password material. Keep Firebase active until reconciliation and separate cutover approval.
+[Server staff operations](../lib/auth/staff.ts) recheck an enabled administrator inside serializable transactions. Invitations replace pending invites for the address, expire in 30 minutes and store only a digest. The raw token is for a future trusted delivery service. State changes revoke sessions and audit the operation. Management stays server-only. See [Phase 4C provisioning](ACCOUNT_PROVISIONING.md) for the guarded operator CLI and single-use redemption route. Real accounts still require separate approval. Preserve verified Firebase UIDs, addresses and roles for the 1–5 accounts via Staff.firebaseUid. Use expiring single-use links and fresh passwords. Never transfer password material. Keep Firebase active until reconciliation and separate cutover approval.
 
 ## Testing and release gates
 
@@ -52,7 +53,7 @@ Registration is disabled in Better Auth and excluded from the route list. No log
 
 Run `node --conditions=react-server --import tsx scripts/test-staff-auth.ts` from the project root using local Node 24. The test process creates a random ephemeral secret and password, exercises the real Better Auth library, Prisma adapter and Pages function through loopback HTTP, and supplies in-memory Prisma delegates. No env file or database connection is required. The fixtures do not establish real database transactions or persistence.
 
-Before release, verify full Next.js UI routing, restart behavior and deactivation races, mail delivery, password setup and recovery, failed-login monitoring, shared rate limits and trusted deployment proxy settings. Verify the production host, HTTPS and separate database policy under separate approval. Do not point this development configuration at production.
+Before release, verify full Next.js UI routing, restart behavior and deactivation races, mail delivery, password setup UI and recovery, failed-login monitoring, shared rate limits and trusted deployment proxy settings. Verify the production host, HTTPS and separate database policy under separate approval. Do not point this development configuration at production.
 
 The final isolated run passed 30 checks, including HTTP signup rejection, unsigned and missing sessions, bad password and disabled staff responses, cookie flags, live role changes, invitations, audit events, revocation and rate limiting. An initial logout test lacked the Prisma findMany fixture. Adding that delegate allowed the real logout path to run. No live accounts were provisioned.
 
@@ -76,7 +77,7 @@ The final isolated run passed 30 checks, including HTTP signup rejection, unsign
 | Middleware | A shared request guard can reject an untrusted origin before an endpoint runs. No global Next middleware was added. |
 | Server-side authorization | requirePermission reads the session and current role on the server even when a caller skips the user interface. |
 | Least privilege | An employee can print a receipt without access to shop-wide revenue. Unknown actions fail closed. |
-| Account provisioning | inviteStaff prepares an admin-approved account setup. Only the future redemption service should create the account. |
+| Account provisioning | inviteStaff prepares an admin-approved account setup. The redemption service creates the invited account. |
 | Session versus token | This session uses an opaque token backed by a database lookup. A self-contained signed token can be verified locally but needs a separate strategy for immediate revocation. |
 
 ## Ten interview questions
@@ -87,7 +88,7 @@ The final isolated run passed 30 checks, including HTTP signup rejection, unsign
 4. **Can a valid cookie authorize a refund?** Only after a fresh enabled administrator check.
 5. **Why read Staff on every request?** A role or activation change must affect existing sessions.
 6. **Why avoid public signup?** Staff access requires an authorized manager's decision.
-7. **What protects the invite token?** A random token, stored digest, expiry and future single-use redemption.
+7. **What protects the invite token?** A random token, stored digest, expiry and atomic single-use redemption.
 8. **Why not rely on hidden buttons?** Direct HTTP callers can skip the interface.
 9. **What does the isolated suite prove?** The handler and adapter logic work against controlled responses, with live SQL still to verify.
 10. **Why replace in-memory limits before scaling?** Separate instances do not share request counts.
