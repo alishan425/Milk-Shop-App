@@ -68,11 +68,11 @@ async function run() {
   check(!await currentStaff(invalid), "unsigned session denied")
   await assert.rejects(requirePermission(invalid, "staff.manage"), (e: AccessDenied) => e.status === 401)
   check(true, "unauthenticated operation denied")
-  const shared = ["customers.add","customers.edit","attendance.today","sales.record","reports.individual","payments.receive","receipts.print"]
-  const restricted = ["customers.activation","attendance.history","prices.update","refunds.issue","reports.batch","revenue.view","staff.manage","audit.view"]
+  const shared = ["customers.add","sales.record","reports.individual","payments.receive","receipts.print"] as const
+  const restricted = ["customers.edit","attendance.today","products.manage","products.prices","sales.correct","payments.correct","collections.view","billing.finalize","customers.activation","attendance.history","prices.update","refunds.issue","reports.batch","revenue.view","staff.manage","audit.view"] as const
   check([...shared,...restricted].every(a => permits("ADMIN", a)), "administrator matrix")
-  check(shared.every(a => permits("EMPLOYEE",a,true)) && restricted.every(a => !permits("EMPLOYEE",a,true)), "employee matrix")
-  check(!permits("EMPLOYEE","customers.edit") && !permits("EMPLOYEE","reports.individual"), "missing scope denied")
+  check(shared.every(a => permits("EMPLOYEE",a)) && restricted.every(a => !permits("EMPLOYEE",a)), "employee matrix")
+  check(!permits("EMPLOYEE","customers.edit") && permits("EMPLOYEE","reports.individual"), "individual statements without customer editing")
   check(!permits("UNKNOWN","customers.add") && !permits("ADMIN","role.self"), "unknown action and role denied")
 
   const server = createServer((req,res) => {
@@ -114,6 +114,17 @@ async function run() {
     check((await currentStaff(headers))?.role === "EMPLOYEE", "signed session resolves employee")
     await assert.rejects(requirePermission(headers,"refunds.issue"), (e: AccessDenied) => e.status===403)
     check(true,"employee refund rejected")
+    for (const action of shared) {
+      check((await requirePermission(headers,action)).userId === user.id, "employee allowed " + action)
+    }
+    for (const action of restricted) {
+      await assert.rejects(requirePermission(headers,action,async()=>true),
+        (e: AccessDenied) => e.status===403)
+      check(true,"employee denied " + action)
+    }
+    await assert.rejects(requirePermission(headers,"reports.individual",async()=>false),
+      (e: AccessDenied) => e.status===403)
+    check(true,"resource checks can narrow statement access")
     const row = session as unknown as {createdAt:Date;expiresAt:Date}
     const original = {...row}
     const now = Date.now()
@@ -130,6 +141,7 @@ async function run() {
     await assert.rejects(inviteStaff(headers, "new@example.invalid", "ADMIN"), (e: AccessDenied) => e.status===403)
     check(!digest, "employee cannot invite administrators")
     role = "ADMIN"
+    check((await requirePermission(headers,"attendance.today")).role==="ADMIN","administrator attendance allowed")
     check((await requirePermission(headers,"refunds.issue")).role === "ADMIN","fresh role read")
     const invitation = await inviteStaff(headers, "new@example.invalid", "EMPLOYEE")
     check(digest.length === 64 && digest !== invitation.token && events.includes("staff.invite"), "admin invitation stores digest")

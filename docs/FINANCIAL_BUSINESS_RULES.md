@@ -73,3 +73,11 @@ Each case is independent unless stated. C1 denotes a synthetic customer. All wri
 | 12 | Monthly charges 1,000 + 2,000 + 3,000. | Accept 4,500 once at customer level. | Debt 1,500. All monthly charges unchanged. |
 | 13 | C1 inactive Jan–Jun. Existing history and prior plan preserved. | Reactivate in one transaction, confirm the schedule and close/start intervals if needed. Save July 1 morning 1.5 L separately. | Rs. 360 new charge. No records backfilled for the inactive gap. |
 | 14 | Employee U2 lacks correction permission. Target Attendance, Payment and MonthlyBill remain intact. | Reject before posting. Commit only sanitized AuditLog denial with actor, target and time. | Forbidden response. Zero financial change. |
+
+## Today's Collections · approved reporting semantics for implementation
+
+Only administrators may access this report. Count one original Payment per ID at paidAt, grouped by original cashierId and method. Use SUM(applied) for gross collections retained before adjustments. Show SUM(received) and SUM(change) separately so excess cash does not inflate collections. Label missing imported tender amounts as unknown and report incomplete coverage. Never substitute zero. Collection receipts are not earned revenue.
+
+Calculate original payment, reversal and refund totals independently before combining. A later PaymentReversal appears on its posted day, with a link to the original receipt, reason, amount, correcting administrator and audit operation. Keep the original payment under its original receiver and date. Post a replacement separately if necessary. Never edit or delete the original or count a reversal twice. A reversal corrects the ledger and is not automatically cash paid out.
+
+Show actual Refund payouts on their own posted dates and pending RefundDue separately. A payout actor is not necessarily the original cashier. Do not invent receiver or payment-method associations for refunds. Label adjustment filters and unallocated items explicitly. Do not subtract unpaid obligations from today's collections. Use Asia/Karachi for all date and range boundaries.

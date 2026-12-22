@@ -1,3 +1,4 @@
+import { requireDisposableDatabase } from "./test-target-policy"
 import { createDirectTestClient } from "../lib/database/client"
 import { localOrigin } from "../lib/auth/auth"
 import { execFileSync } from "node:child_process"
@@ -56,6 +57,7 @@ export async function emptyAuth(db: ReturnType<typeof createDirectTestClient>) {
 // A failed test may have lost its pooled connection. Use a fresh guarded client
 // on each attempt. Exact random addresses make retries safe after a lost commit reply.
 export async function cleanFixtures(addresses: string[]) {
+  requireDisposableDatabase()
   if (!addresses.length || addresses.some(s=>!s.endsWith("@example.invalid") ||
       !/[0-9a-f]{8}-(?:[0-9a-f]{4}-){3}[0-9a-f]{12}/.test(s))) throw Error("Unsafe fixture scope")
   const emails = { in: addresses }

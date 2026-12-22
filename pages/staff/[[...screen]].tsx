@@ -11,7 +11,10 @@ const labels: Record<Permission,string> = {
   "payments.receive":"Receive payment", "receipts.print":"Print receipt", "sales.record":"Record sale",
   "customers.edit":"Edit customer", "customers.activation":"Customer status",
   "attendance.history":"Attendance history", "prices.update":"Milk prices",
-  "refunds.issue":"Issue refund", "reports.individual":"Customer report", "reports.batch":"Batch reports",
+  "refunds.issue":"Issue refund", "reports.individual":"View or print customer statement", "reports.batch":"Batch reports",
+  "products.manage":"Manage products", "products.prices":"Product prices",
+  "sales.correct":"Correct sale", "payments.correct":"Correct payment",
+  "collections.view":"Today's Collections", "billing.finalize":"Finalize monthly accounts",
   "revenue.view":"Revenue", "staff.manage":"Staff management", "audit.view":"Audit history",
 }
 export type Workspace = Principal & {

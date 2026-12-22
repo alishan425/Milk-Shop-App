@@ -18,6 +18,14 @@ Use [Better Auth core fields](https://better-auth.com/docs/concepts/database) an
 
 Bootstrap the first administrator through a controlled one-time operation. Recreate 1–5 accounts using verified addresses, roles and legacy UIDs. Only admins may issue setup links. Store a digest, bind recipient, role and expiry, and atomically consume once. Never import password material. Disable public registration and enforce server authorization per [role matrix](BUSINESS_RULES.md). Use framework hashing, secure cookies, short-lived recovery, throttle attempts and record sanitized login events. Disable Staff and revoke sessions together. Reject disabled identities even if a cookie survives. Restrict database privileges and keep auth data out of receipts and logs.
 
+## Phase 4E payment compatibility
+
+Payment already references Customer and optional Staff with restricted deletion. Staff.enabled changes preserve the receiver. Group original payments by cashierId and method, including inactive and unknown receivers. PaymentReversal and AuditLog permit append-only corrections. RefundDue and Refund preserve the separate liability and payout. No new aggregate table is needed.
+
+The database permits null cashier and tender evidence for legacy imports and has no explicit live-versus-import discriminator. paidAt and day are mandatory but have no automatic server clock or Karachi consistency constraint. A staff FK alone cannot verify a session, administrator permission or active status. Receipt snapshots and cashier labels are optional and staff names can change. Require the server writer to enforce these invariants for new payments. There is no mandatory payment-to-audit FK, write-once guarantee or aggregate reversal ceiling from the row constraints alone. Use a restricted writer, transaction and customer/payment locks. Review database hardening separately before approval.
+
+The customer-first index supports customer history. Consider day/paidAt, cashierId/day and method/day access paths only after measuring representative report queries. These are optimization candidates, not migration prerequisites. No DDL is approved here.
+
 ## Implementation gates
 
 Review operational permissions, compare generated auth models, then review SQL constraints before an isolated migration. Test concurrency, retries, rollback, history protection and independent reconciliation before cutover.

@@ -34,20 +34,30 @@ Milk charges of Rs. 800 and additional items of Rs. 150 make a combined bill of 
 | Action | Administrator | Employee |
 |---|---|---|
 | Add customer | Yes | Yes |
-| Edit details | Yes | Permitted fields only |
+| Edit details | Yes | No |
 | Activate or deactivate | Yes | No |
-| Record today's attendance | Yes | Yes |
+| Record today's attendance | Yes | No |
 | Correct historical attendance or change prices | Yes | No |
 | Receive payments, print receipts, record item sales | Yes | Yes |
+| Create or modify products and prices | Yes | No |
+| Correct past sales or payments with audit evidence | Yes | No |
+| Edit or delete posted payments in place | No | No |
+| View daily or staff collection summaries and finalize monthly accounts | Yes | No |
 | Issue refunds | Yes | No |
-| Individual reports | Yes | Permitted scope only |
+| View and print one customer statement | Yes | Yes |
 | Batch reports and complete revenue | Yes | No |
 | Manage staff and view administrative audit logs | Yes | No |
 | Change own role | Deny by default | No |
 
-Employee field and report allowlists need explicit definition before release. Never allow role or activation changes via profile edits. See [financial procedures](FINANCIAL_BUSINESS_RULES.md).
+The [authorization matrix](AUTHORIZATION_MATRIX.md) is exhaustive. Employees can create customers, receive payments, print payment receipts, view and print individual customer statements and record new item sales against a customer. Daily attendance is independently controlled and administrator-only. Never allow role or activation changes via profile edits. See [financial procedures](FINANCIAL_BUSINESS_RULES.md).
 
 ## Final financial decisions
 
 - Aggregate exact milk and item charges across the customer account. Round only the final payable to whole PKR using ROUND_HALF_UP. Use exact Decimal arithmetic throughout. Apply the [same calculation](FINANCIAL_BUSINESS_RULES.md) to billing, balances, receipts and reports. Preserve original Firebase evidence.
 - Only authorized administrators may pay a refund obligation, once and in full. Partial payouts are prohibited. Keep the original payment, correction and complete payout audit trail.
+
+## Collection accountability
+
+For each new payment preserve unique payment and receipt IDs, customer, received amount, applied amount, change, method, server timestamp, authenticated receiver and audit evidence. Never accept a receiver identity from the browser. Preserve the original cashier after deactivation. Unverified historical attribution remains unknown with the original evidence attached.
+
+Only administrators may see Today's Collections, employee and method breakdowns or corrections. Keep original collections, reversals and refunds separately visible. Never erase the original receipt. See [financial controls](FINANCIAL_BUSINESS_RULES.md).

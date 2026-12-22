@@ -1,3 +1,4 @@
+import { requireDisposableDatabase } from "./test-target-policy"
 import { spawn } from "node:child_process"
 import { randomBytes } from "node:crypto"
 import { cpSync, mkdirSync, mkdtempSync, writeFileSync } from "node:fs"
@@ -24,6 +25,7 @@ export default function App({Component,pageProps}:AppProps){return <Component {.
 
 export async function runPreview(users:{email:string;password:string;id:string}[],headers:Headers,
   address:(suffix:string)=>string,check:(label:string,value:unknown)=>void) {
+  requireDisposableDatabase()
   const db=getDatabase()
   const dir=isolate()
   const app=spawn(process.execPath,["-e",`

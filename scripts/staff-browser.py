@@ -75,10 +75,14 @@ def test(browser, data):
     form(e["email"],e["password"])
     page.wait_for_url(base+"dashboard")
     page.get_by_text("Employee",exact=True).wait_for()
-    assert not page.get_by_text("Issue refund").count()
+    for label in ["Issue refund","Today's attendance","Edit customer","Today's Collections","Correct payment"]:
+        assert not page.get_by_text(label,exact=True).count()
+    page.locator("section").get_by_text("View or print customer statement").wait_for()
     inspect("employee")
     page.get_by_text("Menu",exact=True).click()
     page.locator("nav").wait_for()
+    assert go("dashboard/reports.individual")==200
+    assert go("dashboard/attendance.today")==403
     assert go("dashboard/refunds.issue")==403
     page.get_by_text("Access denied",exact=True).wait_for()
     stage=5

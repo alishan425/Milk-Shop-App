@@ -13,7 +13,11 @@ Use Node 24 and the existing [local setup](AUTHENTICATION_ARCHITECTURE.md). Star
 | http://localhost:3000/staff/dashboard | Same URL for both roles. Compare navigation and action cards. Open twice, wait until minute 55 for the warning and sign out in one tab. Both should return to login. |
 | http://localhost:3000/staff/dashboard/refunds.issue | Administrator sees a preview, employee receives HTTP 403, anonymous visitor returns to login. |
 
-There are no permanent test credentials. Use the isolated harness below for private-link and signed-in previews. Never paste working links into tickets or logs. Reloading a stripped link requires reopening the original invitation or email.
+There are no permanent test credentials. Use the existing screenshots for private-link and signed-in previews. Never paste working links into tickets or logs. Reloading a stripped link requires reopening the original invitation or email.
+
+## Phase 4E preview verification
+
+With an isolated employee session, /staff/dashboard/reports.individual should render a single-statement preview. Direct visits to /staff/dashboard/customers.edit, /staff/dashboard/attendance.today, /staff/dashboard/payments.correct and /staff/dashboard/collections.view must return 403. An administrator can open these previews. Today's Collections has no data or sample statistics. Historical screenshots predate this change. Do not use the genuine account for automated tests.
 
 ## Request path and safeguards
 
@@ -21,7 +25,7 @@ There are no permanent test credentials. Use the isolated harness below for priv
 - The browser removes the fragment after hydration and keeps the secret in memory until submission. GET does not redeem anything. The server checks recipient, issuer, expiry and prior use in the existing [provisioning flow](ACCOUNT_PROVISIONING.md). Only the issuer supplies the role. Invalid links share an error. Password setup is followed by explicit login.
 - Better Auth creates a fresh database session on login. The API drops rememberMe and redirect fields. Cookie Max-Age and session lifetime are 3,600 seconds. Refresh and cookie caching are disabled. Both staff lookup paths enforce the earlier of stored expiry and creation plus one hour. An old longer-lived cookie cannot authorize beyond that point.
 - For Pages Router compatibility SSR forwards only the staff cookie to the fixed local session endpoint with redirects disabled. The API validates the session and rereads Staff. Missing or disabled staff cannot enter. Infrastructure failures block the preview. The browser gets the name, role, ID and deadline. No sensitive business query runs.
-- The server uses [permits](AUTHORIZATION_MATRIX.md) to filter the links and reject direct navigation. Employee customer edits and individual reports need trusted scope, so this preview omits them. Future business endpoints must independently call requirePermission before reading or writing data.
+- The server uses [permits](AUTHORIZATION_MATRIX.md) to filter the links and reject direct navigation. The employee menu contains Add customer, Receive payment, Print receipt, Record sale and View or print customer statement. Both the menu and direct routes use the same server policy. Future business endpoints must independently call requirePermission before reading or writing data.
 - useSession checks the clock each second, warns at five minutes remaining, and returns to login at expiry. The server remains authoritative if a tab sleeps or the device clock drifts. Recheck on focus, page restoration, cross-tab notifications and every 30 seconds. BroadcastChannel carries only a recheck signal. The preview has no editable business forms. Add dirty-form prompts before introducing them. Never autosave credentials.
 - React escapes displayed text. No raw HTML injection, analytics, third-party assets or client role inputs. No-store, no-referrer and frame denial on preview pages. Exact POST Origin, local Host, JSON, fixed routes, no query parameters, HttpOnly SameSite=Lax cookies and generic failures reduce exposure. In-memory limits reset on process restart. Use local loopback only.
 
@@ -33,7 +37,7 @@ Before cutover, approve a transactional mail provider for invitations and recove
 
 ## Reproducible checks
 
-Use an empty verified development auth baseline, port 3000 free, installed Chrome and Python Playwright. Run sequentially from the project root. The live harness refuses nonempty auth tables, checks both endpoint fingerprints and migration metadata, and scopes cleanup to generated synthetic addresses. It does not start Firebase pages.
+Phase 4E supersedes the live testing instructions below. Only test-staff-auth.ts may run locally now. The integration commands are historical and blocked until a dedicated disposable database is implemented. Never use the shop development database. Run sequentially from the project root. The live harness refuses nonempty auth tables, checks both endpoint fingerprints and migration metadata, and scopes cleanup to generated synthetic addresses. It does not start Firebase pages.
 
 ```sh
 node --conditions=react-server --import tsx scripts/test-staff-auth.ts

@@ -1,4 +1,4 @@
-import { useEffect, useState } from "react"
+import { useCallback, useEffect, useRef, useState } from "react"
 import type { Workspace } from "../../pages/staff/[[...screen]]"
 import { notifyTabs, staffRequest } from "./service"
 
@@ -6,9 +6,16 @@ export function useSession({expiresAt,role,userId}:Workspace) {
   const [warning,setWarning] = useState(false)
   const [busy,setBusy] = useState(false)
   const [error,setError] = useState("")
+  const leaving = useRef(false)
+  const leave = useCallback(()=>{
+    if (leaving.current) return
+    leaving.current = true
+    location.replace("/staff/login")
+  },[])
   useEffect(()=>{
     let pending = false
-    const leave = () => location.replace("/staff/login")
+    let queued = false
+    let disposed = false
     const tick = () => {
       const remaining = expiresAt-Date.now()
       if (remaining<=0) leave()
@@ -16,10 +23,12 @@ export function useSession({expiresAt,role,userId}:Workspace) {
     }
     async function verify() {
       tick()
-      if (pending) return
+      if (disposed || leaving.current) return
+      if (pending) { queued=true; return }
       pending=true
       try {
         const response = await staffRequest("get-session")
+        if (disposed || leaving.current) return
         if (response.status===401) return leave()
         if (!response.ok) throw Error()
         const data = await response.json()
@@ -27,7 +36,13 @@ export function useSession({expiresAt,role,userId}:Workspace) {
           location.reload()
         setError("")
       } catch { setError("Session check interrupted. Check your connection.") }
-      finally {pending=false}
+      finally {
+        pending=false
+        if (queued && !disposed) {
+          queued=false
+          void verify()
+        }
+      }
     }
     tick()
     const clock=setInterval(tick,1000)
@@ -37,20 +52,21 @@ export function useSession({expiresAt,role,userId}:Workspace) {
     window.addEventListener("pageshow",verify)
     window.addEventListener("focus",verify)
     return ()=>{
+      disposed=true
       clearInterval(clock)
       clearInterval(poll)
       channel?.close()
       window.removeEventListener("pageshow",verify)
       window.removeEventListener("focus",verify)
     }
-  },[expiresAt,role,userId])
+  },[expiresAt,role,userId,leave])
   async function logout() {
     setBusy(true)
     try {
       const response=await staffRequest("sign-out",{})
       if (!response.ok) throw Error()
       notifyTabs()
-      location.replace("/staff/login")
+      leave()
     } catch {
       setBusy(false)
       setError("Sign out failed. Please retry.")

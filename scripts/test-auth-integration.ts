@@ -1,3 +1,4 @@
+import { requireDisposableDatabase } from "./test-target-policy"
 import { runPreview } from "./staff-preview"
 // Development only. No fixture data or exception bodies may be printed.
 import { cleanFixtures, emptyAuth, verifyTarget } from "./development-auth-target"
@@ -108,6 +109,7 @@ with sync_playwright() as p:
 }
 
 async function run() {
+  requireDisposableDatabase()
   await verifyTarget(check)
   const db = getDatabase()
   let created = false
@@ -205,8 +207,8 @@ async function run() {
     const before = Date.now()
     stage="authorization"
     const wh=headers(old.cookie)
-    const shared: Permission[]=["customers.add","customers.edit","attendance.today","payments.receive","receipts.print","sales.record","reports.individual"]
-    const restricted: Permission[]=["customers.activation","attendance.history","prices.update","refunds.issue","reports.batch","revenue.view","staff.manage","audit.view"]
+    const shared: Permission[]=["customers.add","payments.receive","receipts.print","sales.record","reports.individual"]
+    const restricted: Permission[]=["customers.edit","attendance.today","products.manage","products.prices","sales.correct","payments.correct","collections.view","billing.finalize","customers.activation","attendance.history","prices.update","refunds.issue","reports.batch","revenue.view","staff.manage","audit.view"]
     for(const action of [...shared,...restricted]) {
       check("admin allow "+action,(await requirePermission(ah,action)).userId===admin.id)
     }
@@ -216,8 +218,8 @@ async function run() {
     for(const action of [...restricted,"role.self" as Permission]) {
       check("employee deny "+action,await denied(requirePermission(wh,action)))
     }
-    check("no edit scope",await denied(requirePermission(wh,"customers.edit")))
-    check("no report scope",await denied(requirePermission(wh,"reports.individual",async()=>false)))
+    check("scope cannot grant edits",await denied(requirePermission(wh,"customers.edit",async()=>true)))
+    check("denied statement target",await denied(requirePermission(wh,"reports.individual",async()=>false)))
 
     stage="invitations"
     const address=email("invitation")

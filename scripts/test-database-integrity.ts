@@ -1,3 +1,4 @@
+import { requireDisposableDatabase } from "./test-target-policy"
 // Development only. Both connections always roll back, even on assertion failure.
 import assert from "node:assert/strict"
 import { randomUUID } from "node:crypto"
@@ -12,6 +13,7 @@ const audit = "-" + BigInt("0x" + prefix.slice(-12)).toString()
 const results: string[][] = []
 
 async function main() {
+  requireDisposableDatabase()
   process.loadEnvFile(".env")
   assert(process.env.NODE_TLS_REJECT_UNAUTHORIZED !== "0")
   const direct = developmentUrl("DIRECT_URL")

@@ -1,3 +1,4 @@
+import { requireDisposableDatabase } from "./test-target-policy"
 // Called after the shared read-only preflight, empty baseline and exclusive port bind.
 import { randomBytes, randomUUID } from "node:crypto"
 import { verifyPassword } from "better-auth/crypto"
@@ -12,6 +13,7 @@ type Http = (path: string, body?: object, cookie?: string, origin?: string) =>
   Promise<{status: number; cookie: string}>
 
 export async function runProvisioningTests(http: Http, check: (label: string, ok: unknown) => void) {
+  requireDisposableDatabase()
   const db = getDatabase()
   const tag = randomUUID()
   const addresses = new Set<string>()

@@ -15,7 +15,9 @@ export async function requirePermission(
 ): Promise<Principal> {
   const actor = await currentStaff(headers)
   if (!actor) throw new AccessDenied(401)
-  const scoped = actor.role === "EMPLOYEE" && (action === "customers.edit" || action === "reports.individual")
-  if (!permits(actor.role, action, scoped && (await checkScope?.(actor)) === true)) throw new AccessDenied(403)
+  // Optional resource checks can only narrow the role grant.
+  if (!permits(actor.role, action) || (checkScope && await checkScope(actor) !== true)) {
+    throw new AccessDenied(403)
+  }
   return actor
 }

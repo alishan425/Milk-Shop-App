@@ -169,6 +169,12 @@ One immutable payment and receipt. Without it cash handling and receipt reprints
 - **Source** — payments and nested payments reconciled
 - **Example** — R1 C1 cash 700 received, 630 applied, 70 returned, cashier U1
 
+### Phase 4E write and reporting contract
+
+- New rows require server-generated id, unique receiptNo, requestKey, customerId, method (CASH, JAZZCASH or CARD), received, applied, change, balances, paidAt, day, cashierId, original display label and a versioned receiptSnapshot with customer name and house number. Derive day from paidAt in Asia/Karachi. Record an AuditLog event with actorId, operationId and the payment ID as entityKey in the same transaction.
+- cashierId is the verified receiver's Staff.userId, including when an administrator collects. Group by immutable ID, never display name. Do not filter on current enabled status. Historical null means unknown attribution. Keep source labels in cashierLabel and original evidence in the archive. Nullable database fields do not permit missing evidence for new receipts.
+- PaymentReversal.actorId and Refund.actorId identify the correcting or paying administrator. Neither changes the receiver. No direct relationship from a payout to a particular cash receipt or payout method is guaranteed.
+
 ## 16. PaymentReversal
 
 Records an erroneous payment reversal. Without it corrections would overwrite cash history.
