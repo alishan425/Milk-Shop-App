@@ -19,3 +19,7 @@ An interruption such as power loss can bypass finally. Keep the branch closed on
 ## Execution order after approval and successful verification
 
 Run one process at a time using Node with --conditions=react-server --import tsx. Start with scripts/test-database-integrity.ts. Then use scripts/test-auth-integration.ts with --cleanup-probe, --provisioning, no argument, and --frontend in separate runs. The probe deliberately interrupts provisioning and checks restoration. Require successful preflight and postflight on both targets for each run. Stop on any failure. See [Phase 5A results](PHASE_5A_RESULTS.md).
+
+## Run 1 extension
+
+Before integration writes the harness persists a SHA-256 fingerprint of the generated prefix under .tools/run-1-preview/runs. Never commit this folder. Run the additional --office mode of scripts/test-auth-integration.ts separately with the same guard and Node flags. It uses local port 3317 and the real office handler. Run scripts/test-office-policy.ts offline for input checks. Browser screenshots use masked synthetic records. Stop on unknown ownership, preserve fingerprints and recheck the testing pair before any recovery.

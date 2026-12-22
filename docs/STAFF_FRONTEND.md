@@ -69,3 +69,11 @@ The frontend harness copies only staff routes, supporting modules, generated Pri
 ## Phase 4D verification record
 
 Passing runs included 32 isolated checks, 7 cleanup probe checks, 39 provisioning checks, 78 integration checks and 17 frontend harness checks including the Chrome journey. Counts include repeated gates. The final live run restored the empty seven-table baseline. Earlier provisioning timeout, Next server marker failure and viewport assertion were resolved on retry or correction. TypeScript, scoped ESLint, Prisma validation and the isolated Next production build passed. No full Firebase application build, real delivery or production test. Screenshots use .tools/{login,forgot,reset,invite,admin,employee,warning}-{375,1440}.png.
+
+## Run 1 staff and activity screens
+
+Use the shared administrator dashboard to open /staff/dashboard/staff.manage and /staff/dashboard/audit.view. Employee navigation omits both. The existing local-only development gate remains. Invitations are saved without delivery. Reissue replaces an open or expired employee invitation and invalidates its former link. A revoked address needs a fresh invitation. Administrators and legacy UID invitations are outside this editor. Turning off an employee ends sessions permanently and retains their history.
+
+GET /api/staff-office uses view people, invites or audit and a positive page number through 9999. Search by staff name or email, invitation address, or audit actor. The people view accepts status. Audit supports action and inclusive from and until dates for modern Karachi records. Results return ten items and a more flag. POST requires same-origin JSON for invite, reissue, revoke or status. A server request ID accompanies handler responses. One process allows twelve writes per actor per minute. No automatic mutation retries. Refresh after an ambiguous result.
+
+Login, bootstrap, invite, reissue, revoke, redemption and activation are visible. Historical automatic replacements can lack a separate revocation event. Password resets, failed logins, logouts, views and email delivery have no dedicated events here. No deletion or raw snapshots. Current staff names can differ from historical names.

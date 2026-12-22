@@ -1,3 +1,4 @@
+import { persistRun } from "./run-fingerprint"
 import "./test-runtime"
 import { reportFailure, verifiedRun } from "./test-target-policy"
 import { runPreview } from "./staff-preview"
@@ -14,6 +15,7 @@ import { currentStaff } from "../lib/auth/session"
 import { requirePermission, AccessDenied } from "../lib/auth/authorization"
 import type { Permission } from "../lib/auth/permissions"
 import { inviteStaff, setStaffEnabled } from "../lib/auth/staff"
+import * as office from "../pages/api/staff-office"
 import * as route from "../pages/api/staff-auth/[...auth]"
 
 const prefix = "test-" + runId
@@ -39,6 +41,12 @@ let previewPort: number | undefined
 const server = createServer((req,res) => {
   if (req.headers.host !== new URL(localOrigin).host) { res.writeHead(403).end(); return }
   if (req.url === "/") { res.writeHead(200,{"content-type":"text/html"}).end("<title>Test</title>"); return }
+  const officeUrl=new URL(req.url??"/",localOrigin)
+  if(officeUrl.pathname==="/api/staff-office"){
+    apiResolver(req,res,Object.fromEntries(officeUrl.searchParams),office,{dev:true,previewModeId:"",previewModeEncryptionKey:"",previewModeSigningKey:""},
+      true,true,"/api/staff-office").catch(()=>{if(!res.headersSent)res.statusCode=500;res.end()})
+    return
+  }
   if (!req.url?.startsWith(basePath+"/")) {
     if (!previewPort || req.method!=="GET") { res.writeHead(404).end(); return }
     const proxy=request({hostname:"127.0.0.1",port:previewPort,headers:req.headers,path:req.url},upstream=>{
@@ -118,6 +126,7 @@ with sync_playwright() as p:
 }
 
 async function run() {
+  persistRun(prefix)
   const db = installTestDatabase()
   let created = false
   try {
@@ -185,6 +194,47 @@ async function run() {
       const adminLogin=await login(admin)
       check("inviting administrator",adminLogin.status===200)
       await runPreview(users,headers(adminLogin.cookie),email,check,port=>{previewPort=port})
+      return
+    }
+    if(process.argv[2]==="--office"){
+      stage="office"
+      const ac=(await login(admin)).cookie, ec=(await login(employee)).cookie
+      const call=async (cookie:string,path:string,body?:object,method=body?"POST":"GET",origin=localOrigin)=>{
+        const r=await fetch("http://localhost:3317/api/staff-office"+path,{method,
+          headers:{cookie,origin,"content-type":"application/json"},body:JSON.stringify(body)})
+        const text=await r.text()
+        if(/tokenDigest|password|firebaseUid|session_token|stack/i.test(text) || !r.headers.get("x-request-id")) throw Error("unsafe")
+        return {status:r.status,...JSON.parse(text)}
+      }
+      const all="?view=people"
+      check("anonymous",(await call("",all)).status===401)
+      check("method",(await call(ac,all,undefined,"DELETE")).status===405)
+      check("origin",(await call(ac,"",{},"POST","https://example.invalid")).status===403)
+      check("employee directory",(await call(ec,all)).status===403)
+      check("employee audit",(await call(ec,"?view=audit")).status===403)
+      check("employee write",(await call(ec,"",{op:"invite",email:email("office")})).status===403)
+      check("status and search",(await call(ac,all+"&status=inactive&search=disabled")).items.length===1)
+      check("pagination",(await call(ac,all+"&page=2")).items.length===0)
+      check("bad page",(await call(ac,all+"&page=0")).status===400)
+      check("bad range",(await call(ac,"?view=audit&from=2026-02-30")).status===400)
+      const toggle=(id:string,enabled:boolean)=>call(ac,"",{op:"status",id,enabled})
+      check("only admin protected",(await toggle(admin.id,false)).status===403)
+      check("disable",(await toggle(employee.id,false)).status===200)
+      check("reactivate",(await toggle(employee.id,true)).status===200)
+      check("old sessions gone",(await http("get-session",undefined,ec)).status===401)
+      const invite={op:"invite",email:email("office")}
+      check("no role injection",(await call(ac,"",{...invite,role:"ADMIN"})).status===400)
+      check("invite",(await call(ac,"",invite)).status===201)
+      check("duplicate",(await call(ac,"",invite)).status===409)
+      const pending=async()=> (await call(ac,"?view=invites")).items[0]
+      const first=await pending()
+      check("pending",first.state==="Pending")
+      const replace={op:"reissue",id:first.id}
+      check("reissue",(await call(ac,"",replace)).status===200)
+      check("stale reissue",(await call(ac,"",replace)).status===409)
+      check("revoke",(await call(ac,"",{op:"revoke",id:(await pending()).id})).status===200)
+      check("revoked hidden",!await pending())
+      check("audit filter",(await call(ac,"?view=audit&action=staff.revoke&search=admin")).items.length===1)
       return
     }
     stage="HTTP"

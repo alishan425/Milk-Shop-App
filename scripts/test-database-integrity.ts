@@ -1,3 +1,4 @@
+import { persistRun } from "./run-fingerprint"
 import { verifiedRun, reportFailure, requireDisposableDatabase } from "./test-target-policy"
 // Testing only. Both connections always roll back, even on assertion failure.
 import assert from "node:assert/strict"
@@ -12,6 +13,7 @@ const audit = "-" + BigInt("0x" + prefix.slice(-12)).toString()
 const results: string[][] = []
 
 async function main() {
+  persistRun(prefix)
   const {direct}=requireDisposableDatabase()
   const client = () => testClient(direct)
   const db = client()

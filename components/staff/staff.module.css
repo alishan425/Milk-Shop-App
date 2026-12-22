@@ -50,3 +50,16 @@
   .dashboard .open {display:grid}
   .menu {display:block}
 }
+
+.office {display:grid;gap:16px;grid-template-columns:minmax(0,1fr)}
+.office form,.office article,.office footer {display:flex;align-items:center;gap:12px;flex-wrap:wrap;background:white;padding:16px;border-radius:14px}
+.office form {align-items:end}
+.office label,.office article>div:first-child {flex:1 1 180px;min-width:0}
+.office input,.office select {display:block;width:100%;min-width:0;border:1px solid #829dad;padding:10px;border-radius:8px;background:white}
+.office button {border:1px solid #9abebd;border-radius:8px;min-height:42px;margin:2px}
+.office form button,.office button[aria-pressed=true],.office dialog button:last-child {background:#086b71;color:white;padding:10px 16px}
+.office article span {padding:4px 10px;background:#e2f5f3;color:#07555a;border-radius:14px}
+.office dialog {margin:auto;padding:24px;border:0;border-radius:16px;color:inherit;max-width:min(420px,90vw);background:white}
+.office dialog::backdrop {background:#102b41aa}
+.office h2 {font-size:1.35rem;font-weight:bold}
+.office footer {justify-content:space-between}

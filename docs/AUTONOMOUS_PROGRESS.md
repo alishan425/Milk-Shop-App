@@ -9,3 +9,5 @@ Inventory complete. Checked Node 24.24.0, Next 15.5.9, Prisma 7.10.1 and Better 
 Inventory checkpoint 8e53eb9. Email prep complete. Four offline templates, configuration, timeout, sink failure and duplicate suppression passed. Chrome verified 12 email layouts. No provider. Portal and validation milestones in progress.
 
 Email checkpoint b3a2023. Offline migration preparation complete. Synthetic tests cover unknown receivers, retained inactive customers, partial payments and change, invalid inputs, ambiguous duplicates, refunds and exact rounding. TypeScript and targeted lint passed. Follow DATA_MIGRATION_PLAN.md before any future import. Pending portal verification, navigation review and handoff.
+
+Offline checkpoint 5a7dcf1. Staff, audit, guarded API and regression harness complete. Existing seven suites passed 255 groups, office 31 plus 18 offline cases. Both endpoints empty. See STAFF_FRONTEND.md and TESTING_SAFEGUARDS.md. Next compare the repeated focus calls measured in Chrome, run isolated build and finish documentation.

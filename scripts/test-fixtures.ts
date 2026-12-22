@@ -49,7 +49,7 @@ export async function cleanFixtures() {
         const invitations=await tx.invitation.findMany({where:{issuerId:owners,email:emails,
           OR:[{recipientId:null},{recipientId:owners}]},select:{id:true}})
         const logs=await tx.auditLog.findMany({where:{actorId:owners,action:{in:[
-          "staff.bootstrap","staff.redeem","staff.invite","staff.login","staff.activation",
+          "staff.bootstrap","staff.redeem","staff.invite","staff.login","staff.activation","staff.revoke","staff.reissue",
         ]}},select:{id:true}})
         const profiles=await tx.staff.findMany({where:{userId},select:{userId:true}})
         if (await tx.user.count()!==users.length || await tx.session.count()!==sessions.length ||

@@ -1,3 +1,4 @@
+import {Office} from "./Office"
 import Link from "next/link"
 import { useState } from "react"
 import type { Workspace } from "../../pages/staff/[[...screen]]"
@@ -33,6 +34,7 @@ export function Dashboard({workspace:w}:{workspace:Workspace}) {
       <small>Development preview</small>
       <h1>{w.title}</h1>
       {w.denied ? <p>Your role does not allow this action.</p> :
+        w.title==="Staff management" || w.title==="Audit history" ? <Office key={w.userId+w.title} audit={w.title==="Audit history"}/> :
         <><p>Preview only. Business records are disconnected.</p>
           {w.title==="Dashboard" && <section className={css.tiles}>
             {w.links.map(([key,label])=><Link prefetch={false} key={key} href={"/staff/dashboard/"+key}>{label} ↗</Link>)}

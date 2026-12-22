@@ -15,14 +15,26 @@ async function manage<T>(headers: Headers, change: (tx: Prisma.TransactionClient
 }
 
 // For a future trusted delivery worker only. Never log or return the token to a browser.
-export function inviteStaff(headers: Headers, address: string, role: StaffRole) {
+export class Conflict extends Error {}
+
+export function inviteStaff(headers: Headers, address: string, role: StaffRole, portal?: { replace?:string }) {
   return manage(headers, async (tx, issuerId) => {
     const email = staffEmail(address)
     if (!["ADMIN", "EMPLOYEE"].includes(role)) {
       throw new Error("Invalid invitation")
     }
-    if (await tx.user.findUnique({ where: { email } })) throw new Error("Account exists")
+    if (await tx.user.findUnique({ where: { email } })) throw new Conflict("Account exists")
     const now = new Date()
+    if (portal) {
+      if (role !== "EMPLOYEE") throw new AccessDenied(403)
+      const previous = await tx.invitation.findMany({
+        where:{email, revokedAt:null, consumedAt:null},
+        select:{id:true, role:true, legacyUid:true}
+      })
+      if (portal.replace ? previous.length!==1 || previous[0].id!==portal.replace ||
+          previous[0].role!=="EMPLOYEE" || previous[0].legacyUid!==null : previous.length>0)
+        throw new Conflict()
+    }
     await tx.invitation.updateMany({
       where: { email, consumedAt: null, revokedAt: null }, data: { revokedAt: now },
     })
@@ -32,16 +44,18 @@ export function inviteStaff(headers: Headers, address: string, role: StaffRole) 
         tokenDigest: createHash("sha256").update(token).digest("hex") },
     })
     await tx.auditLog.create({ data: {
-      actorId: issuerId, action: "staff.invite", entity: "Invitation", entityKey: id, operationId: randomUUID(),
+      actorId: issuerId, action: portal?.replace ? "staff.reissue" : "staff.invite", entity: "Invitation", entityKey: id, operationId: randomUUID(),
+      ...(portal?.replace ? {before:{previousId:portal.replace}} : {}),
     } })
     return { id, token }
   })
 }
 
-export function setStaffEnabled(headers: Headers, userId: string, enabled: boolean) {
+export function setStaffEnabled(headers: Headers, userId: string, enabled: boolean, employeeOnly=false) {
   return manage(headers, async (tx, actorId) => {
     if (actorId === userId || typeof enabled !== "boolean") throw new AccessDenied(403)
     const old = await tx.staff.findUniqueOrThrow({ where: { userId } })
+    if (employeeOnly && old.role!=="EMPLOYEE") throw new AccessDenied(403)
     if (old.enabled === enabled) return
     await tx.staff.update({ where: { userId }, data: { enabled } })
     await tx.session.deleteMany({ where: { userId } })
@@ -49,5 +63,17 @@ export function setStaffEnabled(headers: Headers, userId: string, enabled: boole
       actorId, action: "staff.activation", entity: "Staff", entityKey: userId, operationId: randomUUID(),
       before: { enabled: old.enabled }, after: { enabled },
     } })
+  })
+}
+
+export function revokeEmployee(headers:Headers,id:string) {
+  return manage(headers,async(tx,actorId)=>{
+    const result=await tx.invitation.updateMany({
+      where:{id,role:"EMPLOYEE",legacyUid:null,consumedAt:null,revokedAt:null},
+      data:{revokedAt:new Date()}
+    })
+    if(result.count!==1) throw new Conflict()
+    await tx.auditLog.create({data:{actorId,action:"staff.revoke",entity:"Invitation",
+      entityKey:id,operationId:randomUUID()}})
   })
 }
