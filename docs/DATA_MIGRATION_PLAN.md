@@ -36,3 +36,14 @@ Require customer-by-customer review for every account, plus independent shop tot
 Match the original Firebase receiver to a verified UID mapping and Staff.userId only with adequate evidence. Never infer the receiver from a generic role, name, current administrator, migration operator or most recent employee. Preserve receivedBy verbatim as evidence. Use null cashierId and an explicit Unknown report group for unresolved identities. Keep source timestamps, original method, customer and receipt IDs. Resolve ambiguous dates and unsupported methods before posting.
 
 For each Karachi business day compare independent original payment counts and applied totals by receiver, method and customer against the receipt population. Include inactive staff and unknowns. Compare reversal events and actual refund payouts separately by posting date and actor. Do not rewrite original daily totals after corrections. Flag missing received/change amounts and any discrepancy. Require explicit review of ambiguous attribution without fabricating a link.
+
+## Run 1 offline readiness checklist
+
+Run node --import tsx scripts/test-offline-review.ts with synthetic values only. scripts/offline-review.ts accepts normalized evidence in memory and returns row indices and review reasons. It never opens archives, writes a database, mutates originals or assigns unknown staff. Passing checks does not authorize import.
+
+- [ ] Confirm containment, restore an encrypted backup independently, reconcile manifests, path digests, dates, timestamps and UID mappings.
+- [ ] Reconcile roughly 252 households against actual source counts, preserve inactive history and outstanding balances. Verify both shifts, milk components, fractional litres, missing schedules and effective Karachi day prices.
+- [ ] Compare product quantities and historical prices, exact milk and item charges and separately named months through the current recorded day. Apply whole-PKR half-up once per customer before settlements. Keep the source calculation alongside it.
+- [ ] Reconcile receipt IDs, partial payments, change and corrections. Flag unknown receivers and repeated evidence across paths. Never merge candidates automatically. Compare independent customer totals against source ledgers and receipt printouts.
+- [ ] Tie each full payout to one obligation and administrator. Review negative legacy balances, outstanding liabilities and historical differences with the owner. Preserve original values and document resolutions before any future write.
+- [ ] Rehearse rollback and obtain separate approval. This sample validator does not implement archive parsing, schedule expansion, invoice correction or final ledger reconciliation.
