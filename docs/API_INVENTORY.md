@@ -54,6 +54,10 @@ Individual statement scope means one validated customer, including printing. Emp
 
 - No duplicate normalized page path after 4D. payment and payment/payment contain equivalent active implementations after import path normalization. billing/payment is a different writer with a flat payment mirror. Never call both to record one payment.
 - Three customer writers overlap with different uniqueness, precision and removal semantics. Billing views and report components separately calculate balances. Trace external consumers before retirement.
-- No exact visible caller for billing/finalize, billing/generate, billing/update-balance, payment or payment/payment. Signup is deliberately blocked. Staff session revocation is tested but has no management screen.
+- No exact visible caller for billing/finalize, billing/generate, billing/update-balance, payment or payment/payment. Signup is deliberately blocked. Employee deactivation now revokes sessions. There is no separate bulk revocation screen.
 - MB calls billing/finalize-month, while the file exposes billing/finalize. CT and AdditionalItemsTable call DELETE additional-items/transactions/{id}, for which there is no dynamic handler. pages/customers issues PUT/DELETE to customers?id=… where only GET/POST exist. A query parameter does not select the dynamic route.
 - No active direct Firestore reads in browser components were identified. UI calculations, printable HTML, local role checks and request construction still belong in the migration inventory. No endpoints were exercised against Firebase.
+
+## Run 1 addition
+
+The historical inventory above predates pages/api/staff-office.ts. The [office contract](STAFF_FRONTEND.md) adds local-only GET for staff.manage and audit.view and POST for staff.manage. Better Auth registration and role changes remain inaccessible. Only employee invitations and employee status can be written through this controller.

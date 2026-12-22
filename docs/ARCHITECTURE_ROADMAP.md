@@ -28,7 +28,7 @@ For a fresh checkout use the pinned Node runtime, generate Prisma Client, then u
 
 1. Confirm exposed credentials are contained, inventory actual rules and remove stale access. The separate testing branch is approved. The testing baseline is recorded. Require fresh [verification](TESTING_ENVIRONMENT.md) before every suite.
 2. Apply the [approved employee allowlist](AUTHORIZATION_MATRIX.md) to every migrated controller. Provide minimal lookup projections only for approved tasks. Define who approves exceptions and legacy identity matches. Deny unresolved actions.
-3. Approve a sending domain and provider. Finish secure invitations, staff state controls, recovery, revocation, audit views and deployment security. Validate with disposable fixtures.
+3. Run 1 delivered local staff state and audit views. Review Gmail-compatible delivery, durable deduplication, recovery and deployment security before enabling real invitations. Validate with disposable fixtures.
 4. Approve read-only discovery, backup location, retention, outage window, rollback objectives and responsible reviewers. Perform restore rehearsal before financial migration.
 5. Rehearse customer and price history, delivery and sales, then statements, payments, corrections, refunds and reports. Keep the existing frontend. Require independent per-customer reconciliation and restore proof.
 6. Seek a separate decision for final synchronization, switch, observation and retirement. No next phase begins automatically.

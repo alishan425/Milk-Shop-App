@@ -12,3 +12,5 @@ Source findings only unless runtime evidence is specified. No live data inspecte
 | K6 Medium navigation | Slow transitions reported. Dashboard links already use Next Link. useSession.ts listens for multiple browser events. Compilation and network delay can contribute. | Run 1 measurements in final report. Compare repeated visits and fresh session calls. |
 | K7 High balances | payment.js computes paid totals from billingData and updates balance. Historical snapshots may disagree with ledger entries. | Reconciliation. Independently compare partial payments, current month and corrections per customer. |
 | K8 High duplicates | payment.js allocates a new payment document per request. Retrying could duplicate a payment. No live duplicates confirmed. | Offline review then payment phase. Flag matching evidence, replay a request key and require one receipt. |
+
+K5 and K8 also require matching the nested and flat mirror in billing/payment.js. See [API gaps](API_INVENTORY.md) for unresolved finalization, transaction deletion and customer method mismatches.

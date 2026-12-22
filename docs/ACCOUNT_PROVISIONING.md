@@ -123,3 +123,7 @@ The prior 46-case business database suite was excluded because it creates custom
 8. **Why check the issuing administrator again?** A disabled issuer should not authorize a new account through an outstanding invitation.
 9. **How is login tested after setup?** Submit the synthetic password to the actual email login endpoint and use the resulting session in requirePermission.
 10. **Why use an independent cleanup connection?** A closed pooled connection can otherwise leave committed test users behind.
+
+## Run 1 local office
+
+See [staff screens](STAFF_FRONTEND.md). The new office route restricts invitation actions and activation changes to employees. It discards issuance secrets and reports delivery unavailable. Use no genuine addresses. The existing trusted helper remains separate for historical bootstrap and synthetic tests. No public signup or administrator editing is enabled.
