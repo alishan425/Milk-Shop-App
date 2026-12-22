@@ -16,8 +16,12 @@
     "postinstall": "prisma generate"
   },
   "dependencies": {
+    "@better-auth/prisma-adapter": "1.7.31",
+    "@prisma/adapter-pg": "7.10.1",
+    "@prisma/client": "7.10.1",
     "axios": "^1.11.0",
     "bcryptjs": "^3.0.2",
+    "better-auth": "1.7.31",
     "date-fns": "^4.1.0",
     "date-fns-tz": "^3.2.0",
     "firebase": "^12.6.0",
@@ -29,16 +33,14 @@
     "mongoose": "^8.16.3",
     "next": "^15.3.6",
     "next-auth": "^4.24.13",
+    "pg": "8.23.1",
     "react": "^19.2.3",
     "react-datepicker": "^8.4.0",
     "react-dom": "^19.2.3",
     "react-toastify": "^11.0.5",
     "recharts": "^3.6.0",
-    "uuid": "^11.1.0",
-    "pg": "8.23.1",
     "server-only": "0.0.1",
-    "@prisma/client": "7.10.1",
-    "@prisma/adapter-pg": "7.10.1"
+    "uuid": "^11.1.0"
   },
   "devDependencies": {
     "@eslint/eslintrc": "^3",
