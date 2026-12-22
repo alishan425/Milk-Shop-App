@@ -1,4 +1,4 @@
-import "server-only"
+import "./server-runtime"
 import { randomUUID } from "node:crypto"
 import { betterAuth } from "better-auth"
 import { APIError } from "better-auth/api"
@@ -6,10 +6,11 @@ import { prismaAdapter } from "@better-auth/prisma-adapter"
 import { getDatabase } from "../database/client"
 import type { PrismaClient } from "../generated/prisma/client"
 
+export type RecoveryDelivery = (email: string, link: string) => Promise<void>
 export const basePath = "/api/staff-auth"
 export const localOrigin = "http://localhost:3000"
 
-export function createStaffAuth(db: PrismaClient, origin: string, secret: string) {
+export function createStaffAuth(db: PrismaClient, origin: string, secret: string, deliver?: RecoveryDelivery) {
   if (origin !== localOrigin || secret.trim().length < 32) throw new Error("Invalid local auth configuration")
   const secure = process.env.NODE_ENV === "production" || origin.startsWith("https://")
   return betterAuth({
@@ -22,11 +23,16 @@ export function createStaffAuth(db: PrismaClient, origin: string, secret: string
       enabled: true,
       disableSignUp: true,
       minPasswordLength: 12,
+      resetPasswordTokenExpiresIn: 900,
+      sendResetPassword: deliver
+        ? async ({user, token}) => deliver(user.email, origin + "/staff/reset#" + token)
+        : undefined,
       revokeSessionsOnPasswordReset: true,
     },
+    verification: { storeIdentifier: "hashed" },
     session: {
-      expiresIn: 8 * 60 * 60,
-      updateAge: 60 * 60,
+      expiresIn: 3600,
+      disableSessionRefresh: true,
       cookieCache: { enabled: false },
     },
     advanced: {
@@ -40,7 +46,11 @@ export function createStaffAuth(db: PrismaClient, origin: string, secret: string
       storage: "memory",
       window: 60,
       max: 100,
-      customRules: { "/sign-in/email": { window: 60, max: 5 } },
+      customRules: {
+        "/sign-in/email": { window: 60, max: 5 },
+        "/request-password-reset": { window: 60, max: 5 },
+        "/reset-password": { window: 60, max: 5 },
+      },
     },
     logger: { disabled: true },
     databaseHooks: {

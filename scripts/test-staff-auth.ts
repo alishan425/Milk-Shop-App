@@ -114,6 +114,18 @@ async function run() {
     check((await currentStaff(headers))?.role === "EMPLOYEE", "signed session resolves employee")
     await assert.rejects(requirePermission(headers,"refunds.issue"), (e: AccessDenied) => e.status===403)
     check(true,"employee refund rejected")
+    const row = session as unknown as {createdAt:Date;expiresAt:Date}
+    const original = {...row}
+    const now = Date.now()
+    row.createdAt = new Date(now-3500000)
+    row.expiresAt = new Date(now+100000)
+    const near = await send("get-session",cookie)
+    check(near.status===200 && JSON.parse(near.body).expiresAt===now+100000 &&
+      !near.cookies.length && +row.expiresAt===now+100000,"activity cannot renew near-expiry session")
+    row.createdAt = new Date(now-3600001)
+    check(!await currentStaff(headers) && (await send("get-session",cookie)).status===401,
+      "one-hour hard cap even with longer legacy expiry")
+    Object.assign(row,original)
     check(events.includes("staff.login"), "login audit without session content")
     await assert.rejects(inviteStaff(headers, "new@example.invalid", "ADMIN"), (e: AccessDenied) => e.status===403)
     check(!digest, "employee cannot invite administrators")

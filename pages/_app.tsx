@@ -146,6 +146,7 @@ function MyApp({ Component, pageProps, router }: AppProps) {
   const [authType, setAuthType] = useState<'login' | 'signup'>('login');
 
   const noNavbarRoutes: string[] = [];
+  if (router.pathname === "/staff/[[...screen]]") return <Component {...pageProps} />
   const shouldShowNavbar = !noNavbarRoutes.includes(router.pathname);
 
   return (

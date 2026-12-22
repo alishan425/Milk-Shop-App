@@ -29,7 +29,9 @@ node --conditions=react-server --import tsx scripts/bootstrap-admin.ts
 5. Verify token digest, email, status, expiration and active administrator issuer. The role and optional legacy UID come only from the persisted invitation. Recheck availability and time in a conditional update linked to the new recipient. Require one affected row. Concurrent losers, duplicate emails, UID conflicts, failed audits and failed updates roll back the whole transaction. Retain consumed rows and the original issuer and login audit history. A revoked or used invitation cannot be consumed again.
 6. Preserve the existing management service for activation changes. Continue to verify Staff on each operation. No customer, attendance, payment or report endpoint is involved.
 
-## Future recovery design · no messages sent
+## Recovery release requirements · no messages sent
+
+[Phase 4D](STAFF_FRONTEND.md) adds the forms, reset handler and isolated in-memory delivery tests. The following requirements remain release gates.
 
 Use a generic acknowledgment whether or not an address exists. Rate-limit per trusted peer and normalized account, require an enabled linked profile, and deliver a single-use short-lived random recovery link only to the verified mailbox via an approved provider. Store only a digest with purpose, subject and expiry. Revoke older challenges on replacement. Never send passwords. Suppress request bodies and query strings in logs and analytics. Use TLS, a fixed trusted origin, a no-referrer landing page and an explicit POST for consumption. Inspect Better Auth recovery storage and transaction support before enabling its endpoints.
 

@@ -65,6 +65,7 @@ export async function cleanFixtures(addresses: string[]) {
       const owned = await db.user.findMany({where:{email:emails,name:"Synthetic"},select:{id:true}})
       const owners = { in: owned.map(u=>u.id) }
       await db.$transaction(async tx => {
+        await tx.verification.deleteMany({where:{value:owners}})
         await tx.session.deleteMany({where:{userId:owners}})
         await tx.invitation.deleteMany({where:{issuerId:owners,email:emails}})
         await tx.auditLog.deleteMany({where:{actorId:owners,action:{in:[

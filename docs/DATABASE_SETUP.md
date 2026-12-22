@@ -67,8 +67,8 @@ in the ignored root .env. Never use NEXT_PUBLIC_ names or print URLs, raw errors
   requests. Do not disconnect after each request. The direct test client has a pool limit of one.
 - scripts/test-database-connection.ts checks both endpoints before connecting and rejects conflicting
   environment overrides. It tests SELECT 1, current_database() and version() through each Prisma
-  client, then disconnects in finally. Only the standalone test enables the react-server condition
-  for the server-only marker. No credentials are required in a command line.
+  client, then disconnects in finally. The standalone tests retain the react-server condition. The Pages API uses
+  a Node runtime guard in lib/auth/server-runtime.ts. No credentials are required in a command line.
 
 ## Troubleshooting and deployment
 

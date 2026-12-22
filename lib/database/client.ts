@@ -1,4 +1,4 @@
-import "server-only";
+import "../auth/server-runtime";
 import { PrismaPg } from "@prisma/adapter-pg";
 import { PrismaClient } from "../generated/prisma/client";
 import { developmentUrl } from "./connection";

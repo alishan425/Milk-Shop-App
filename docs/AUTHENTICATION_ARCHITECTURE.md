@@ -1,4 +1,4 @@
-# Better Auth backend · Phases 4A and 4C
+# Better Auth backend · Phases 4A–4D
 
 Development only. Existing Firebase login, context and business endpoints stay in place. No real accounts, new tables or schema migrations. [Permissions](AUTHORIZATION_MATRIX.md) and [original database design](DATABASE_DESIGN.md).
 
@@ -33,17 +33,19 @@ Paste into the BETTER_AUTH_SECRET entry locally, clear the clipboard and restart
 
 ## Request lifecycle
 
-[Pages handler](../pages/api/staff-auth/%5B...auth%5D.ts) disables Next body parsing so Better Auth reads the request once. [HTTP wrapper](../lib/auth/handler.ts) uses toNodeHandler, a local host check, exact Origin for POST, no query strings, no-store responses and a narrow endpoint list. Use JSON and same-origin cookies. The response format is intentionally reduced. A future frontend must consume this contract.
+[Pages handler](../pages/api/staff-auth/%5B...auth%5D.ts) disables Next body parsing so Better Auth reads the request once. [HTTP wrapper](../lib/auth/handler.ts) uses toNodeHandler, a local host check, exact Origin for POST, no query strings, no-store responses and a narrow endpoint list. Use JSON and same-origin cookies. The response format is intentionally reduced. The staff preview consumes this contract.
 
 | Method and suffix under /api/staff-auth | Behavior |
 |---|---|
 | POST /redeem-invitation | Validate the administrator-issued invitation and create a staff identity atomically. No automatic session. |
 | POST /sign-in/email | Verify credentials, require enabled Staff, create a database session, audit login and return success with cookie |
-| GET /get-session | Return only staff userId and role after fresh lookup, or 401 |
+| GET /get-session | Return staff userId, role, name and absolute deadline after fresh lookup, or 401 |
+| POST /request-password-reset | Generic acknowledgment with delivery configured. Unavailable when unconfigured. |
+| POST /reset-password | Verify the secret, change password and revoke sessions |
 | POST /sign-out | End current session and clear cookie |
 | POST /revoke-sessions | Invalidate sessions for the authenticated user |
 
-Registration is disabled in Better Auth and excluded from the route list. No login bypass, default password, social login, 2FA, or public recovery route. Legacy /api/auth endpoints remain independent. The signing secret and raw session JSON stay server-side. Cookies are HttpOnly, SameSite=Lax, host-only, with a dedicated prefix. Secure is configured for production but the existing database guard and local host policy block production use. Eight-hour session expiry with a one-hour update interval is configured. No cookie session cache. The application rechecks Staff on each protected operation. Generic HTTP failures avoid revealing account status. Rate limits are per process, 100 requests per minute and five email sign-ins per minute per peer. The direct socket address replaces any submitted peer header.
+Registration is disabled in Better Auth and excluded from the route list. No login bypass, default password, social login, 2FA, or configured email provider. Legacy /api/auth endpoints remain independent. The signing secret and raw session JSON stay server-side. Cookies are HttpOnly, SameSite=Lax, host-only, with a dedicated prefix. Secure is configured for production but the existing database guard and local host policy block production use. Phase 4D uses a 3,600-second absolute lifetime with refresh disabled and a server creation-time cap. See [staff frontend](STAFF_FRONTEND.md). No cookie session cache. The application rechecks Staff on each protected operation. Generic HTTP failures avoid revealing account status. Rate limits are per process, 100 requests per minute and five email sign-ins per minute per peer. The direct socket address replaces any submitted peer header.
 
 [Server staff operations](../lib/auth/staff.ts) recheck an enabled administrator inside serializable transactions. Invitations replace pending invites for the address, expire in 30 minutes and store only a digest. The raw token is for a future trusted delivery service. State changes revoke sessions and audit the operation. Management stays server-only. See [Phase 4C provisioning](ACCOUNT_PROVISIONING.md) for the guarded operator CLI and single-use redemption route. Real accounts still require separate approval. Preserve verified Firebase UIDs, addresses and roles for the 1–5 accounts via Staff.firebaseUid. Use expiring single-use links and fresh passwords. Never transfer password material. Keep Firebase active until reconciliation and separate cutover approval.
 

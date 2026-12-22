@@ -1,4 +1,4 @@
-import "server-only"
+import "./server-runtime"
 import { currentStaff } from "./session"
 import { permits, type Permission, type Principal } from "./permissions"
 

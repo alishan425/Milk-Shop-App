@@ -1,4 +1,4 @@
-import "server-only"
+import "./server-runtime"
 import { createHash, randomBytes, randomUUID } from "node:crypto"
 import { getDatabase } from "../database/client"
 import type { Prisma, StaffRole } from "../generated/prisma/client"

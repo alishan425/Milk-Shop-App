@@ -1,3 +1,4 @@
+import { runPreview } from "./staff-preview"
 // Development only. No fixture data or exception bodies may be printed.
 import { cleanFixtures, emptyAuth, verifyTarget } from "./development-auth-target"
 import { runProvisioningTests } from "./provisioning-cases"
@@ -161,6 +162,14 @@ async function run() {
       .then(()=>false,e=>safeError(e)==="P2002")
     check("duplicate credential account rejected",duplicate)
 
+    if (process.argv[2]==="--frontend") {
+      stage="frontend"
+      const adminLogin=await login(admin)
+      check("inviting administrator",adminLogin.status===200)
+      await new Promise<void>(resolve=>server.close(()=>resolve()))
+      await runPreview(users,headers(adminLogin.cookie),email,check)
+      return
+    }
     stage="HTTP"
     check("missing session",(await http("get-session")).status===401)
     check("invalid cookie",(await http("get-session",undefined,"milk-staff.session_token=invalid")).status===401)
@@ -175,7 +184,8 @@ async function run() {
     const ah=headers(a.cookie), eh=headers(e.cookie)
     check("session database persistence",await db.session.count({where:{userId}})===2)
     const employeeSession = await db.session.findFirstOrThrow({where:{userId:employee.id}})
-    check("session expiration scheduled",employeeSession.expiresAt>new Date() && employeeSession.expiresAt.getTime()<=Date.now()+28860000)
+    check("session expiration scheduled",employeeSession.expiresAt>new Date() && Math.abs(+employeeSession.expiresAt - +employeeSession.createdAt - 3600000)<2000 &&
+      a.flags.some(f=>/session_token=.*Max-Age=3600/i.test(f)))
     check("login audit",await db.auditLog.count({where:{actorId:userId,action:"staff.login"}})===2)
     const get=(cookie:string)=>http("get-session",undefined,cookie)
     check("session across requests",JSON.parse((await get(a.cookie)).body).staff?.userId===admin.id &&

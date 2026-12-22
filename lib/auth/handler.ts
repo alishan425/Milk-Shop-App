@@ -1,8 +1,8 @@
-import "server-only"
+import "./server-runtime"
 import { toNodeHandler } from "better-auth/node"
 import { basePath, getStaffAuth, localOrigin } from "./auth"
 import { redeemInvitation } from "./provisioning"
-import { activeStaff } from "./session"
+import { activeStaff, deadline } from "./session"
 import { getDatabase } from "../database/client"
 
 function reply(status: number, data: object, source?: Response) {
@@ -34,18 +34,37 @@ async function redeem(request: Request) {
   }
 }
 
-// Keep registration, recovery, account updates and plugin routes unreachable.
+// Keep registration, account updates and plugin routes unreachable.
 export function staffHandler(auth = getStaffAuth(), db = getDatabase()) {
   return toNodeHandler(async (request) => {
     const url = new URL(request.url)
     const path = url.pathname
     const session = path === basePath + "/get-session" && request.method === "GET"
-    const post = request.method === "POST" && ["redeem-invitation", "sign-in/email", "sign-out", "revoke-sessions"]
+    const post = request.method === "POST" && ["request-password-reset", "reset-password", "redeem-invitation", "sign-in/email", "sign-out", "revoke-sessions"]
       .some(endpoint => path === basePath + "/" + endpoint)
     if ((!session && !post) || url.search) return reply(404, { error: "Not found" })
     if (post && request.headers.get("origin") !== localOrigin) return reply(403, { error: "Forbidden" })
     if (path === basePath + "/redeem-invitation") return redeem(request)
+    const forgot = path === basePath + "/request-password-reset"
+    if (forgot && !auth.options.emailAndPassword.sendResetPassword) {
+      return reply(503, { error: "Recovery delivery unavailable" })
+    }
+    if (forgot || path.endsWith("/reset-password") || path.endsWith("/sign-in/email")) {
+      const size = Number(request.headers.get("content-length"))
+      if (!size || size > 4096 || request.headers.get("content-type")?.split(";")[0] !== "application/json")
+        return reply(401, { error: "Authentication failed" })
+      const input = await request.json().catch(() => null)
+      if (!input || typeof input !== "object") return reply(401, { error: "Authentication failed" })
+      // Drop redirect targets, rememberMe overrides and unrelated fields.
+      const body = forgot ? {email: input.email} : path.endsWith("/reset-password")
+        ? {token: input.token, newPassword: input.newPassword}
+        : {email: input.email, password: input.password}
+      const headers = new Headers(request.headers)
+      headers.delete("content-length")
+      request = new Request(request.url, {headers, method: "POST", body: JSON.stringify(body)})
+    }
     const response = await auth.handler(request)
+    if (forgot && response.status !== 429) return reply(200, {success: true})
     if (!response.ok) {
       const status = response.status === 429 ? 429 : response.status >= 500 ? 503 : 401
       return reply(status, { error: "Authentication failed" })
@@ -53,8 +72,9 @@ export function staffHandler(auth = getStaffAuth(), db = getDatabase()) {
     // Never forward raw session or sign-in JSON, which can contain the bearer token.
     if (session) {
       const data = await response.json()
-      const actor = data?.user?.id ? await activeStaff(data.user.id, db) : null
-      return reply(actor ? 200 : 401, { staff: actor }, response)
+      const expiresAt = data?.session ? deadline(data.session) : 0
+      const actor = expiresAt > Date.now() && data?.user?.id ? await activeStaff(data.user.id, db) : null
+      return reply(actor ? 200 : 401, { staff: actor, name: actor ? data.user.name : null, expiresAt: actor ? expiresAt : null }, response)
     }
     return reply(200, { success: true }, response)
   })
