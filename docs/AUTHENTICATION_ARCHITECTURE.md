@@ -48,9 +48,11 @@ Registration is disabled in Better Auth and excluded from the route list. No log
 
 ## Testing and release gates
 
+[Phase 4B integration results](AUTHENTICATION_INTEGRATION_TEST_RESULTS.md) cover the live development adapter, HTTP and Chrome checks. The isolated suite below remains database-free.
+
 Run `node --conditions=react-server --import tsx scripts/test-staff-auth.ts` from the project root using local Node 24. The test process creates a random ephemeral secret and password, exercises the real Better Auth library, Prisma adapter and Pages function through loopback HTTP, and supplies in-memory Prisma delegates. No env file or database connection is required. The fixtures do not establish real database transactions or persistence.
 
-Before release, verify Next dev browser and live adapter round trips, expiration and restart behavior, concurrent invitations and deactivation races, mail delivery, password setup and recovery, failed-login monitoring, shared rate limits and trusted deployment proxy settings. Verify the production host, HTTPS and separate database policy under separate approval. Do not point this development configuration at production.
+Before release, verify full Next.js UI routing, restart behavior and deactivation races, mail delivery, password setup and recovery, failed-login monitoring, shared rate limits and trusted deployment proxy settings. Verify the production host, HTTPS and separate database policy under separate approval. Do not point this development configuration at production.
 
 The final isolated run passed 30 checks, including HTTP signup rejection, unsigned and missing sessions, bad password and disabled staff responses, cookie flags, live role changes, invitations, audit events, revocation and rate limiting. An initial logout test lacked the Prisma findMany fixture. Adding that delegate allowed the real logout path to run. No live accounts were provisioned.
 
