@@ -49,15 +49,25 @@ export function useSession({expiresAt,role,userId}:Workspace) {
     const poll=setInterval(verify,30000)
     const channel = "BroadcastChannel" in window ? new BroadcastChannel("staff-session") : null
     channel?.addEventListener("message",verify)
+    // Coalesce focus events from the same turn only. Keep logout broadcasts independent.
+    let scheduled=false
+    const focus=()=>{
+      if(scheduled)return
+      scheduled=true
+      queueMicrotask(()=>{
+        scheduled=false
+        if(!disposed)void verify()
+      })
+    }
     window.addEventListener("pageshow",verify)
-    window.addEventListener("focus",verify)
+    window.addEventListener("focus",focus)
     return ()=>{
       disposed=true
       clearInterval(clock)
       clearInterval(poll)
       channel?.close()
       window.removeEventListener("pageshow",verify)
-      window.removeEventListener("focus",verify)
+      window.removeEventListener("focus",focus)
     }
   },[expiresAt,role,userId,leave])
   async function logout() {

@@ -31,7 +31,7 @@ def test(browser, data):
             page.set_viewport_size(dict(width=width,height=height))
             assert page.evaluate("document.documentElement.scrollWidth<=innerWidth")
             if label in ("admin","employee","staff","search","dialog","invitations","audit"):
-                page.screenshot(path=f".tools/run-1-preview/{label}-{width}.png",full_page=True,mask=[page.locator("input, article strong, article div:first-child small, dialog p")])
+                page.screenshot(path=f".tools/run-1-preview/{label}-{width}.png",full_page=True,mask_color="#dbe7ed",mask=[page.locator("input, article strong, article div:first-child small, dialog p:first-of-type")])
             if width != 820:
                 page.screenshot(path=f".tools/{label}-{width}.png",full_page=True)
     stage=1
@@ -68,6 +68,10 @@ def test(browser, data):
         page.locator("nav").get_by_text(title,exact=True).click()
         page.get_by_role("heading",name=title,exact=True).wait_for()
         print("Navigation",title,round((time.monotonic()-start)*1000),flush=True)
+    def timing(response):
+        if "/api/staff-office?" in response.url or response.url.endswith("/get-session"):
+            print("Office ms" if "staff-office" in response.url else "Session ms",round(response.request.timing["responseStart"]),flush=True)
+    page.on("response",timing)
     session_calls=[]
     page.on("request",lambda req: session_calls.append(1) if req.url.endswith("/get-session") else None)
     page.evaluate("()=>{window.dispatchEvent(new Event('focus'));window.dispatchEvent(new Event('focus'))}")

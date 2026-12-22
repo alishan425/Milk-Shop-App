@@ -11,3 +11,5 @@ Inventory checkpoint 8e53eb9. Email prep complete. Four offline templates, confi
 Email checkpoint b3a2023. Offline migration preparation complete. Synthetic tests cover unknown receivers, retained inactive customers, partial payments and change, invalid inputs, ambiguous duplicates, refunds and exact rounding. TypeScript and targeted lint passed. Follow DATA_MIGRATION_PLAN.md before any future import. Pending portal verification, navigation review and handoff.
 
 Offline checkpoint 5a7dcf1. Staff, audit, guarded API and regression harness complete. Existing seven suites passed 255 groups, office 31 plus 18 offline cases. Both endpoints empty. See STAFF_FRONTEND.md and TESTING_SAFEGUARDS.md. Next compare the repeated focus calls measured in Chrome, run isolated build and finish documentation.
+
+Portal checkpoint 442664f. Performance probe complete. Synchronous focus requests dropped from two to one. Repeated Chrome run passed 13 checks with clean postflight. Isolated staff production build, TypeScript and scoped ESLint passed. See PERFORMANCE_PLAN.md. Next finalize the report and review Git status.

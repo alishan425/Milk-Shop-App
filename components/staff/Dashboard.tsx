@@ -1,6 +1,7 @@
 import {Office} from "./Office"
 import Link from "next/link"
-import { useState } from "react"
+import Router from "next/router"
+import { useEffect, useState } from "react"
 import type { Workspace } from "../../pages/staff/[[...screen]]"
 import { useSession } from "./useSession"
 import css from "./staff.module.css"
@@ -16,6 +17,19 @@ export function Brand() {
 }
 export function Dashboard({workspace:w}:{workspace:Workspace}) {
   const [open,setOpen]=useState(false)
+  const [moving,setMoving]=useState(false)
+  useEffect(()=>{
+    const start=()=>setMoving(true)
+    const done=()=>{setMoving(false);setOpen(false)}
+    Router.events.on("routeChangeStart",start)
+    Router.events.on("routeChangeComplete",done)
+    Router.events.on("routeChangeError",done)
+    return ()=>{
+      Router.events.off("routeChangeStart",start)
+      Router.events.off("routeChangeComplete",done)
+      Router.events.off("routeChangeError",done)
+    }
+  },[])
   const {warning,error,busy,logout}=useSession(w)
   return <div className={css.dashboard}>
     <aside><Brand/>
@@ -31,7 +45,7 @@ export function Dashboard({workspace:w}:{workspace:Workspace}) {
         <button onClick={logout} disabled={busy}>Sign out</button></header>
       {warning && <p role="alert">Your session ends in five minutes or less. Save your work now.</p>}
       {error && <p role="alert">{error}</p>}
-      <small>Development preview</small>
+      <small role="status">{moving?"Opening page…":"Development preview"}</small>
       <h1>{w.title}</h1>
       {w.denied ? <p>Your role does not allow this action.</p> :
         w.title==="Staff management" || w.title==="Audit history" ? <Office key={w.userId+w.title} audit={w.title==="Audit history"}/> :
