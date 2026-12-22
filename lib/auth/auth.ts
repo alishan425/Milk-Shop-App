@@ -8,7 +8,7 @@ import type { PrismaClient } from "../generated/prisma/client"
 
 export type RecoveryDelivery = (email: string, link: string) => Promise<void>
 export const basePath = "/api/staff-auth"
-export const localOrigin = "http://localhost:3000"
+export const localOrigin = process.env.NODE_ENV === "test" ? "http://localhost:3317" : "http://localhost:3000"
 
 export function createStaffAuth(db: PrismaClient, origin: string, secret: string, deliver?: RecoveryDelivery) {
   if (origin !== localOrigin || secret.trim().length < 32) throw new Error("Invalid local auth configuration")

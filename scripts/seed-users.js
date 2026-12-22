@@ -1,54 +1,43 @@
-const admin = require('firebase-admin');
-const serviceAccount = require('./serviceAccountKey.json');
+// Legacy Firebase operator tool. No stored credentials or command-line passwords.
+const { createInterface } = require('node:readline/promises')
+const { Writable } = require('node:stream')
 
-// Initialize Firebase Admin
-admin.initializeApp({
-  credential: admin.credential.cert(serviceAccount),
-  databaseURL: 'https://m-milk-shop.firebaseio.com'
-});
-
-const db = admin.firestore();
-
-const users = [
-  {
-    email: 'irfan@m-milk-shop.com',
-    password: '473473473',
-    name: 'Irfan',
-    role: 'ADMIN'
-  },
-];
-
-async function createUsers() {
-  for (const userData of users) {
-    try {
-      // 1. Create user in Authentication
-      const userRecord = await admin.auth().createUser({
-        email: userData.email,
-        password: userData.password,
-        displayName: userData.name
-      });
-
-      console.log(`✅ Created user: ${userData.email} (UID: ${userRecord.uid})`);
-
-      // 2. Save user data to Firestore
-      await db.collection('users').doc(userRecord.uid).set({
-        uid: userRecord.uid,
-        email: userData.email,
-        name: userData.name,
-        role: userData.role,
-        createdAt: admin.firestore.FieldValue.serverTimestamp(),
-        updatedAt: admin.firestore.FieldValue.serverTimestamp()
-      });
-
-      console.log(`✅ Saved user data to Firestore for: ${userData.email}`);
-      
-    } catch (error) {
-      console.error(`❌ Error creating user ${userData.email}:`, error.message);
-    }
+async function createUser() {
+  if (!process.stdin.isTTY || !process.stdout.isTTY || process.argv.length !== 2) throw Error()
+  const terminal = createInterface({
+    input: process.stdin, terminal: true, historySize: 0,
+    output: new Writable({ write(_data, _encoding, done) { done() } })
+  })
+  const ask = async message => {
+    process.stdout.write(message + ' (hidden) ')
+    const value = await terminal.question('')
+    process.stdout.write('\n')
+    return value
+  }
+  try {
+    const email = (await ask('Verified user email')).trim()
+    const name = (await ask('Display name')).trim()
+    const role = await ask('Role ADMIN or USER')
+    if (!email || !name || !['ADMIN','USER'].includes(role)) throw Error()
+    const password = await ask('New unique password, at least 12 characters')
+    if (!password.trim() || password.length < 12 || password !== await ask('Repeat password')) throw Error()
+    if (await ask('Type CREATE FIREBASE USER to confirm') !== 'CREATE FIREBASE USER') throw Error()
+    const admin = require('firebase-admin')
+    const serviceAccount = require('./serviceAccountKey.json')
+    admin.initializeApp({credential: admin.credential.cert(serviceAccount)})
+    const {uid} = await admin.auth().createUser({email, password, displayName: name})
+    await admin.firestore().collection('users').doc(uid).set({
+      uid, email, name, role,
+      createdAt: admin.firestore.FieldValue.serverTimestamp(),
+      updatedAt: admin.firestore.FieldValue.serverTimestamp()
+    })
+    console.log('Legacy user created.')
+  } finally {
+    terminal.close()
   }
 }
 
-createUsers().then(() => {
-  console.log('🎉 User creation completed!');
-  process.exit(0);
-});
+createUser().catch(() => {
+  console.error('Setup refused or incomplete. Check Auth and Firestore separately before retrying.')
+  process.exitCode = 1
+})

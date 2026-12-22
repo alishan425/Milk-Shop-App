@@ -13,8 +13,7 @@ async function updateFirestoreRole() {
   try {
     // Get user by email
     const user = await admin.auth().getUserByEmail('irfan@m-milk-shop.com');
-    console.log('Found user:', user.email, 'UID:', user.uid);
-    
+
     // Update Firestore document
     await db.collection('users').doc(user.uid).set({
       uid: user.uid,
@@ -23,19 +22,17 @@ async function updateFirestoreRole() {
       role: 'ADMIN', // This is what matters!
       updatedAt: new Date().toISOString()
     }, { merge: true }); // merge: true updates existing fields
-    
-    console.log('✅ Firestore document updated with role: ADMIN');
-    
+
     // Verify
     const doc = await db.collection('users').doc(user.uid).get();
-    console.log('Verified document data:', doc.data());
+    console.log('Profile has administrator role:', doc.data()?.role === 'ADMIN');
     
   } catch (error) {
-    console.error('❌ Error:', error.message);
+    console.error('Firebase operation failed. Verify access and account state privately.');
   }
 }
 
 updateFirestoreRole().then(() => {
-  console.log('🎉 Done!');
+
   process.exit(0);
 });

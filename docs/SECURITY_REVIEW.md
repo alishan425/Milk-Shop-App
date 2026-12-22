@@ -1,17 +1,17 @@
-# Phase 4E · Defensive security review
+# Phase 5A · Defensive security review
 
-Static evidence and isolated tests only. Severity describes impact if reachable. No evidence here establishes actual misuse, public repository visibility or effective cloud rules.
+Source review, isolated local tests and read-only Neon testing metadata only. The owner reports both Firebase keys active. [Credential rotation checklist](CREDENTIAL_ROTATION.md) remains open. Severity describes impact if reachable. No evidence here establishes actual misuse, public repository visibility or effective cloud rules.
 
 | Severity | Evidence and consequence | Action |
 |---|---|---|
 | Critical pending containment | Git path scripts/serviceAccountKey.json added in d6a2995 and removed in 934518c. Ignored and untracked now. Historical copies may authorize privileged access. | Treat as compromised until proven disabled. Identify dependents, replace with short-lived identity where possible, promptly disable the old key, review IAM and access logs, retire after confirmation. Removal from Git does not revoke it. |
-| High | scripts/seed-users.js contains a literal password used for Firebase user creation. Validity unknown. | Stop using the seed script. Rotate affected credentials if ever used, check reuse, replace static seeds with controlled setup. Never reset the genuine Neon admin as a side effect. |
-| High | Legacy Firebase business handlers have no visible per-request server identity and action checks. Login includes an account-specific privileged override and debug output. ProtectedRoute trusts local browser state. | Verify actual rules separately. Require server authorization and derive cashier IDs. Remove override and debug fields in approved legacy hardening. |
+| High | The old seed password remains in Git history. Current source uses hidden interactive entry with no default. Validity of old credentials unknown. | Stop using the seed script. Rotate affected credentials if ever used, check reuse, use controlled setup only. Never reset the genuine Neon admin as a side effect. |
+| High | Legacy Firebase business handlers have no visible per-request server identity and action checks. Login includes an account-specific privileged override. Debug response and identity logs removed. ProtectedRoute trusts local browser state. | Verify actual rules separately. Require server authorization and derive cashier IDs. Review the override under separate authorization. |
 | High | Legacy customers/customers and customers/[id] call deleteDoc. Payment writers overlap and trust submitted amounts and cashier strings. | Restrict destructive operations operationally now. Require isActive, exact amounts, authorization and idempotent writes before cutover. |
 | High potential | Legacy login stores token and user in localStorage. Reports and receipts use document.write with interpolated data. | Review escaping at every sink. Render text safely, adopt CSP and retire legacy browser tokens. No exploit was attempted. |
-| Medium | API handlers may return error.message, legacy scripts log identities and claims. Authentication success is audited but failure, recovery and revocation coverage is incomplete. | Redact errors and logs, record actor, outcome, time and correlation ID, restrict audit access. Never record cookies, credentials or full links. |
+| Medium | API handlers may return error.message, legacy administrative output was reduced to status messages. Authentication success is audited but failure, recovery and revocation coverage is incomplete. | Redact errors and logs, record actor, outcome, time and correlation ID, restrict audit access. Never record cookies, credentials or full links. |
 | Medium | Local peer throttles are process-local. Server-side dashboard checks share a loopback peer. Forgot-password delivery is off. | Add shared peer and normalized-recipient throttles, trusted proxy policy and uniform timing before enabling delivery. Monitor the loopback bottleneck. |
-| Medium | The old live fixture suite and cleaner could touch the owner database. | Database-writing paths now fail closed. See [test review](AUTHENTICATION_FINAL_REVIEW.md). |
+| Medium | The old live fixture suite and cleaner could touch the owner database. | Database-writing paths now fail closed. See [testing safeguards](TESTING_SAFEGUARDS.md). |
 | Release gate | Staff flows require a fixed local origin. HTTP local cookies omit Secure. Server forwarding, trusted origin and TLS have no production verification. | Configure deployment-specific host allowlist and HTTPS, Secure HttpOnly SameSite cookies, review cookie scope and verify cross-origin denial before release. |
 
 ## Controls and limits
@@ -23,3 +23,5 @@ Static evidence and isolated tests only. Severity describes impact if reachable.
 - lib/firebase.js and firebase.txt match Google API-key patterns. A Firebase web key is a client project identifier when appropriately restricted. Verify restrictions, API scope, Firestore rules and App Check separately. It grants no proof of staff privilege. No active client import of the Admin SDK was found. Admin utility scripts must stay outside browser bundles. No credentials were rotated or history rewritten.
 
 References include [Google key management](https://cloud.google.com/iam/docs/best-practices-for-managing-service-account-keys), [Firebase API keys](https://firebase.google.com/docs/projects/api-keys) and the [API inventory](API_INVENTORY.md).
+
+Phase 5A reviewed current tracked source patterns and Git filename history without opening credential JSON. No remaining confirmed literal application password was found in the reviewed source. This cannot certify every historical artifact, log or deployment. The ignored testing file has separate direct and pooled entries. Testing credential rotation was reported by the owner. No external revocation was performed.

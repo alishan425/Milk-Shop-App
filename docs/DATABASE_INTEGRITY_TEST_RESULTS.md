@@ -1,5 +1,7 @@
 # Phase 3E · Neon development integrity tests
 
+> Phase 5A supersedes all former fixture instructions below. Never run database-writing tests on development or restart bootstrap. See [testing safeguards](TESTING_SAFEGUARDS.md). The testing baseline is recorded. Require fresh [verification](TESTING_ENVIRONMENT.md) before every suite.
+
 ## Read-only checkpoint before deployment
 
 2026-12-21, migration/neon-postgresql at 43c2235. Project milk-shop-management, development branch, AWS us-east-1, database milk_shop. Both URLs matched the owner-confirmed hostname fingerprint, direct/pool pairing and verify-full guard. No inherited URL overrides. Prisma config resolved the same direct URL. Both TLS connections reported PostgreSQL 18.7, public as current schema and read-only transactions. Both saw zero additional application schemas, relations, user types, routines, tables or migration histories. Consequently no existing business rows or failed migrations were present. Project attribution uses the owner-confirmed endpoint, without separate dashboard access.

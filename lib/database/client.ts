@@ -4,11 +4,16 @@ import { PrismaClient } from "../generated/prisma/client";
 import { developmentUrl } from "./connection";
 
 function createClient(key: "DATABASE_URL" | "DIRECT_URL") {
+  return createPrismaClient(developmentUrl(key), key === "DIRECT_URL");
+}
+
+// Callers must validate the endpoint before constructing the adapter.
+export function createPrismaClient(connectionString: string, direct: boolean) {
   // The adapter owns this pool and closes it on $disconnect().
   const adapter = new PrismaPg({
-    connectionString: developmentUrl(key),
+    connectionString,
     enableChannelBinding: true,
-    max: key === "DIRECT_URL" ? 1 : 3,
+    max: direct ? 1 : 3,
     connectionTimeoutMillis: 15_000,
     idleTimeoutMillis: 10_000,
     query_timeout: 15_000,

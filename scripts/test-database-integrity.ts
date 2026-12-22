@@ -1,9 +1,8 @@
-import { requireDisposableDatabase } from "./test-target-policy"
-// Development only. Both connections always roll back, even on assertion failure.
+import { verifiedRun, reportFailure, requireDisposableDatabase } from "./test-target-policy"
+// Testing only. Both connections always roll back, even on assertion failure.
 import assert from "node:assert/strict"
 import { randomUUID } from "node:crypto"
-import { Client } from "pg"
-import { developmentUrl } from "../lib/database/connection"
+import { testClient } from "./test-schema"
 
 const prefix = "integrity-" + randomUUID()
 const id = (suffix: string) => prefix + suffix
@@ -13,13 +12,8 @@ const audit = "-" + BigInt("0x" + prefix.slice(-12)).toString()
 const results: string[][] = []
 
 async function main() {
-  requireDisposableDatabase()
-  process.loadEnvFile(".env")
-  assert(process.env.NODE_TLS_REJECT_UNAUTHORIZED !== "0")
-  const direct = developmentUrl("DIRECT_URL")
-  const pool = developmentUrl("DATABASE_URL")
-  assert.equal(new URL(direct).hostname, new URL(pool).hostname.replace("-pooler.", "."))
-  const client = () => new Client({ connectionString: direct, connectionTimeoutMillis: 15000, query_timeout: 20000 })
+  const {direct}=requireDisposableDatabase()
+  const client = () => testClient(direct)
   const db = client()
   const other = client()
   const query = (sql: string, args: unknown[] = []) => db.query(sql, args)
@@ -36,7 +30,8 @@ async function main() {
     } catch (error) {
       await query("ROLLBACK TO one_case")
       const e = error as {code?: string, constraint?: string}
-      actual = expected === e.code ? expected : [e.code, e.constraint].filter(Boolean).join(" ")
+      const observed = [e.code, e.constraint].filter(Boolean).join(" ")
+      actual = expected === e.code || expected === observed ? expected : "unexpected database error"
     }
     await query("RELEASE one_case")
     record(code, desc, expected, actual)
@@ -148,7 +143,4 @@ async function main() {
   assert(results.every(r => r[4] === "PASS"))
 }
 
-main().catch((err) => {
-  console.error("Integrity run stopped", String(err.code ?? err.name).replace(/[^A-Za-z0-9_]/g,""))
-  process.exitCode = 1
-})
+verifiedRun(main).catch(reportFailure)

@@ -1,5 +1,7 @@
 # Phase 4B · Live staff authentication
 
+> Phase 5A supersedes all former fixture instructions below. Never run database-writing tests on development or restart bootstrap. See [testing safeguards](TESTING_SAFEGUARDS.md). The testing baseline is recorded. Require fresh [verification](TESTING_ENVIRONMENT.md) before every suite.
+
 > Historical results only. The [Phase 4E policy](AUTHORIZATION_MATRIX.md) supersedes L46, L47 and the former scope rules. Employee customer edits and all attendance are denied. Only single-customer statements are allowed. Do not run the live suite against the populated development database.
 
 **Phase 4C update.** The historical S1 and S2 skips below were resolved by live [provisioning checks](ACCOUNT_PROVISIONING.md). Keep the Phase 4B counts as originally run.

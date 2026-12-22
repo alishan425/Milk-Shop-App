@@ -2,7 +2,7 @@ import { requireDisposableDatabase } from "./test-target-policy"
 // Called after the shared read-only preflight, empty baseline and exclusive port bind.
 import { randomBytes, randomUUID } from "node:crypto"
 import { verifyPassword } from "better-auth/crypto"
-import { cleanFixtures } from "./development-auth-target"
+import { cleanFixtures, fixtureEmail as address } from "./test-fixtures"
 import { bootstrap } from "./initial-admin"
 import { getDatabase } from "../lib/database/client"
 import { inviteStaff, setStaffEnabled } from "../lib/auth/staff"
@@ -16,12 +16,6 @@ export async function runProvisioningTests(http: Http, check: (label: string, ok
   requireDisposableDatabase()
   const db = getDatabase()
   const tag = randomUUID()
-  const addresses = new Set<string>()
-  function address(label: string) {
-    const email = label + "-" + tag + "@example.invalid"
-    addresses.add(email)
-    return email
-  }
   const name = "Synthetic"
   const password = randomBytes(32).toString("hex")
   const admins = [address("one"), address("two")]
@@ -114,6 +108,6 @@ export async function runProvisioningTests(http: Http, check: (label: string, ok
     check("logout",(await http("sign-out",{},session.cookie)).status===200 &&
       (await http("get-session",undefined,session.cookie)).status===401)
   } finally {
-    check("seven-table auth baseline restored",await cleanFixtures([...addresses]))
+    check("seven-table auth baseline restored",await cleanFixtures())
   }
 }

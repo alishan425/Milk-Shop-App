@@ -1,5 +1,7 @@
 # Phase 4C · Secure staff provisioning
 
+> Phase 5A supersedes all former fixture instructions below. Never run database-writing tests on development or restart bootstrap. See [testing safeguards](TESTING_SAFEGUARDS.md). The testing baseline is recorded. Require fresh [verification](TESTING_ENVIRONMENT.md) before every suite.
+
 ## Boundaries
 
 The existing [role policy](AUTHORIZATION_MATRIX.md), Prisma schema, Pages Router, Better Auth 1.7.31, password settings and development connection guards remain in force. No public registration, new plugin, schema migration, mail service or Firebase integration. The authentication HTTP route still has a narrow allowlist. Credentials belong only in the POST body over a trusted connection. Never put an invitation token in a URL, analytics, support ticket or log.

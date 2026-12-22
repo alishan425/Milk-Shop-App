@@ -1,14 +1,14 @@
-import { requireDisposableDatabase } from "./test-target-policy"
+import "./test-runtime"
+import { reportFailure, verifiedRun } from "./test-target-policy"
 import { runPreview } from "./staff-preview"
-// Development only. No fixture data or exception bodies may be printed.
-import { cleanFixtures, emptyAuth, verifyTarget } from "./development-auth-target"
+// Verified testing branch only. No fixture data or exception bodies may be printed.
+import { cleanFixtures, emptyAuth, fixtureEmail as email, runId, installTestDatabase } from "./test-fixtures"
 import { runProvisioningTests } from "./provisioning-cases"
 import { spawn } from "node:child_process"
-import { randomBytes, randomUUID, createHash } from "node:crypto"
+import { randomBytes, createHash } from "node:crypto"
 import { createServer, request } from "node:http"
 import { apiResolver } from "next/dist/server/api-utils/node/api-resolver"
 import { hashPassword, verifyPassword } from "better-auth/crypto"
-import { getDatabase } from "../lib/database/client"
 import { basePath, getStaffAuth, localOrigin } from "../lib/auth/auth"
 import { currentStaff } from "../lib/auth/session"
 import { requirePermission, AccessDenied } from "../lib/auth/authorization"
@@ -16,8 +16,7 @@ import type { Permission } from "../lib/auth/permissions"
 import { inviteStaff, setStaffEnabled } from "../lib/auth/staff"
 import * as route from "../pages/api/staff-auth/[...auth]"
 
-const prefix = "test-" + randomUUID()
-const email = (name: string) => prefix + "-" + name + "@example.invalid"
+const prefix = "test-" + runId
 const users = ["admin","employee","disabled","unlinked"].map(name => ({
   id: prefix + "-" + name, email: email(name), password: randomBytes(32).toString("hex"),
 }))
@@ -36,10 +35,20 @@ function safeError(e: unknown) {
   return code && /^(P\d{4}|[A-Z_]{3,24}|\d{5})$/.test(code) ? code : "check"
 }
 // Run only the real Pages API module through the installed Next.js resolver.
+let previewPort: number | undefined
 const server = createServer((req,res) => {
   if (req.headers.host !== new URL(localOrigin).host) { res.writeHead(403).end(); return }
   if (req.url === "/") { res.writeHead(200,{"content-type":"text/html"}).end("<title>Test</title>"); return }
-  if (!req.url?.startsWith(basePath+"/")) { res.writeHead(404).end(); return }
+  if (!req.url?.startsWith(basePath+"/")) {
+    if (!previewPort || req.method!=="GET") { res.writeHead(404).end(); return }
+    const proxy=request({hostname:"127.0.0.1",port:previewPort,headers:req.headers,path:req.url},upstream=>{
+      res.writeHead(upstream.statusCode??502,upstream.headers)
+      upstream.pipe(res)
+    })
+    proxy.on("error",()=>{if(!res.headersSent)res.writeHead(502);res.end()})
+    proxy.end()
+    return
+  }
   const auth = req.url.slice(basePath.length+1).split("/")
   apiResolver(req,res,{auth},route,{dev:true,previewModeId:"",previewModeEncryptionKey:"",previewModeSigningKey:""},
     true,true,"/api/staff-auth/[...auth]").catch(() => { if (!res.headersSent) res.statusCode=500; res.end() })
@@ -47,7 +56,7 @@ const server = createServer((req,res) => {
 function http(path: string, body?: object, cookie="", origin=localOrigin) {
   const payload = body ? JSON.stringify(body) : ""
   return new Promise<{status:number; body:string; cookie:string; flags:string[]}>((resolve,reject) => {
-    const req = request({hostname:"127.0.0.1",port:3000,path:basePath+"/"+path,method:body?"POST":"GET",
+    const req = request({hostname:"127.0.0.1",port:3317,path:basePath+"/"+path,method:body?"POST":"GET",
       headers:{host:new URL(localOrigin).host,origin,cookie,"content-type":"application/json","content-length":Buffer.byteLength(payload)}},
       res => {
         let data=""
@@ -80,8 +89,8 @@ with sync_playwright() as p:
     b=p.chromium.launch(channel="chrome",headless=True,args=["--host-resolver-rules=MAP localhost 127.0.0.1","--disable-background-networking","--no-proxy-server"])
     try:
         page=b.new_page()
-        page.route("**/*",lambda r:r.continue_() if r.request.url.startswith("http://localhost:3000/") else r.abort())
-        page.goto("http://localhost:3000/")
+        page.route("**/*",lambda r:r.continue_() if r.request.url.startswith("http://localhost:3317/") else r.abort())
+        page.goto("http://localhost:3317/")
         def call(path,body=None):
             return page.evaluate("""async ([path,body])=>{
               const r=await fetch('/api/staff-auth/'+path,body?{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(body)}:{})
@@ -109,9 +118,7 @@ with sync_playwright() as p:
 }
 
 async function run() {
-  requireDisposableDatabase()
-  await verifyTarget(check)
-  const db = getDatabase()
+  const db = installTestDatabase()
   let created = false
   try {
     stage = "preflight"
@@ -121,7 +128,7 @@ async function run() {
     check("Prisma adapter, origin and base path",ctx.adapter.id==="prisma" &&
       new URL(ctx.baseURL).origin===localOrigin && new URL(ctx.baseURL).pathname===basePath)
     stage = "bind"
-    await new Promise<void>((resolve,reject)=>server.once("error",reject).listen(3000,"127.0.0.1",resolve))
+    await new Promise<void>((resolve,reject)=>server.once("error",reject).listen(3317,"127.0.0.1",resolve))
     if (process.argv[2] === "--cleanup-probe") {
       stage = "cleanup probe"
       const interrupted = new Error("Controlled test interruption")
@@ -145,12 +152,21 @@ async function run() {
     }
     stage = "fixtures"
     const hashes = await Promise.all(users.map(u=>hashPassword(u.password)))
+    // Retain a non-secret ownership fingerprint if a disconnect outlasts cleanup.
+    console.log("Synthetic run SHA-256",createHash("sha256").update(prefix).digest("hex"))
     created=true
-    await db.$transaction(async tx=>Promise.all(users.map((u,i)=>tx.user.create({data:{
-      id:u.id,name:"Synthetic",email:u.email,emailVerified:true,
-      accounts:{create:{id:u.id+"-credential",accountId:u.id,providerId:"credential",password:hashes[i]}},
-      ...(u===unlinked?{}:{staff:{create:{role:u===admin?"ADMIN":"EMPLOYEE",enabled:u!==disabled}}}),
-    }}))), {timeout:30000,maxWait:15000})
+    // Batch fixture inserts to limit network round trips inside the transaction.
+    await db.$transaction(async tx=>{
+      await tx.user.createMany({data:users.map(u=>({
+        id:u.id,name:"Synthetic",email:u.email,emailVerified:true
+      }))})
+      await tx.account.createMany({data:users.map((u,i)=>({
+        id:u.id+"-credential",userId:u.id,accountId:u.id,providerId:"credential",password:hashes[i]
+      }))})
+      await tx.staff.createMany({data:users.filter(u=>u!==unlinked).map(u=>({
+        userId:u.id,role:u===admin?"ADMIN" as const:"EMPLOYEE" as const,enabled:u!==disabled
+      }))})
+    }, {timeout:30000,maxWait:15000})
     const roles=await db.staff.findMany({where:{userId}})
     check("active administrator",roles.some(r=>r.userId===admin.id && r.role==="ADMIN" && r.enabled))
     check("active employee",roles.some(r=>r.userId===employee.id && r.role==="EMPLOYEE" && r.enabled))
@@ -168,8 +184,7 @@ async function run() {
       stage="frontend"
       const adminLogin=await login(admin)
       check("inviting administrator",adminLogin.status===200)
-      await new Promise<void>(resolve=>server.close(()=>resolve()))
-      await runPreview(users,headers(adminLogin.cookie),email,check)
+      await runPreview(users,headers(adminLogin.cookie),email,check,port=>{previewPort=port})
       return
     }
     stage="HTTP"
@@ -265,14 +280,14 @@ async function run() {
     try {
       if(server.listening) await new Promise<void>(resolve=>server.close(()=>resolve()))
       if(created) {
-        check("clean baseline restored",await cleanFixtures([...users.map(u=>u.email),email("invitation"),email("race"),email("signup")]))
+        check("clean baseline restored",await cleanFixtures())
       }
     } finally { await db.$disconnect() }
   }
 }
 
-run().then(()=>console.log("Complete",passed)).catch(err=>{
+verifiedRun(run).then(()=>console.log("Complete",passed)).catch(err=>{
   const label=err.message?.startsWith("Failed check: ") ? err.message : safeError(err)
   console.error("Stopped",stage,label)
-  process.exitCode=1
+  reportFailure(err)
 })

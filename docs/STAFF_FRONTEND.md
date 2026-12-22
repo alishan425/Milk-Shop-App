@@ -1,5 +1,7 @@
 # Phase 4D · Staff portal
 
+> Phase 5A supersedes all former fixture instructions below. Never run database-writing tests on development or restart bootstrap. See [testing safeguards](TESTING_SAFEGUARDS.md). The testing baseline is recorded. Require fresh [verification](TESTING_ENVIRONMENT.md) before every suite.
+
 ## Scope and manual preview
 
 Use Node 24 and the existing [local setup](AUTHENTICATION_ARCHITECTURE.md). Start Next with `npm run dev -- -H 127.0.0.1` and open localhost on port 3000. The page requires development mode, the exact local host and no Vercel environment. The legacy login and business operations still use Firebase. Do not use real staff or customer information here.

@@ -20,6 +20,10 @@ function check(condition: unknown, label: string) {
 }
 
 async function run() {
+  // This process uses only the in-memory adapter. No fallback if fixture setup fails.
+  for (const key of ["TEST_DATABASE_URL","TEST_DIRECT_URL","DATABASE_URL","DIRECT_URL","BETTER_AUTH_SECRETS"]) {
+    delete process.env[key]
+  }
   process.env.BETTER_AUTH_URL = localOrigin
   process.env.BETTER_AUTH_SECRET = randomBytes(48).toString("hex")
   const password = randomBytes(24).toString("hex")
@@ -86,7 +90,7 @@ async function run() {
       ? {email:user.email, password:secret, name:user.name} : {})
     return new Promise<{status:number; body:string; cookies:string[]}>((resolve,reject) => {
       const req = request({hostname:"127.0.0.1",port,method,path:basePath+"/"+path,
-        headers: { host: "localhost:3000", origin, cookie, "content-type":"application/json","content-length":Buffer.byteLength(body) }},
+        headers: { host: new URL(localOrigin).host, origin, cookie, "content-type":"application/json","content-length":Buffer.byteLength(body) }},
         res => {
           let data = ""
           res.on("data", chunk => data += chunk)
@@ -100,7 +104,7 @@ async function run() {
     check((await send("sign-up/email")).status === 404, "HTTP signup unavailable")
     check((await send("sign-in/email","","https://example.invalid")).status === 403, "foreign origin denied")
     check((await send("get-session")).status === 401, "HTTP missing session")
-    const bad = await send("sign-in/email","","http://localhost:3000",randomBytes(24).toString("hex"))
+    const bad = await send("sign-in/email","",localOrigin,randomBytes(24).toString("hex"))
     check(bad.status === 401, "incorrect password denied")
     enabled = false
     const disabled = await send("sign-in/email")

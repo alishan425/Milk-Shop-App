@@ -1,5 +1,3 @@
-import { requireDisposableDatabase } from "./test-target-policy"
-import { createDirectTestClient } from "../lib/database/client"
 import { localOrigin } from "../lib/auth/auth"
 import { execFileSync } from "node:child_process"
 import { createHash } from "node:crypto"
@@ -39,49 +37,4 @@ export async function verifyTarget(check: (name: string, ok: unknown) => void) {
       await c.query("ROLLBACK")
     } finally { await c.end() }
   }
-}
-
-// A single snapshot avoids seven network round trips inside a short transaction.
-export async function emptyAuth(db: ReturnType<typeof createDirectTestClient>) {
-  const [row] = await db.$queryRaw<{empty: boolean}[]>`
-    SELECT NOT EXISTS (
-      SELECT 1 FROM public."user" UNION ALL SELECT 1 FROM public."Staff"
-      UNION ALL SELECT 1 FROM public."account" UNION ALL SELECT 1 FROM public."session"
-      UNION ALL SELECT 1 FROM public."verification" UNION ALL SELECT 1 FROM public."Invitation"
-      UNION ALL SELECT 1 FROM public."AuditLog"
-    ) AS empty`
-  return row.empty
-}
-
-// Called only after verifyTarget and the empty seven-table baseline gate.
-// A failed test may have lost its pooled connection. Use a fresh guarded client
-// on each attempt. Exact random addresses make retries safe after a lost commit reply.
-export async function cleanFixtures(addresses: string[]) {
-  requireDisposableDatabase()
-  if (!addresses.length || addresses.some(s=>!s.endsWith("@example.invalid") ||
-      !/[0-9a-f]{8}-(?:[0-9a-f]{4}-){3}[0-9a-f]{12}/.test(s))) throw Error("Unsafe fixture scope")
-  const emails = { in: addresses }
-  for (let attempt=1; attempt<=3; attempt++) {
-    const db = createDirectTestClient()
-    try {
-      const owned = await db.user.findMany({where:{email:emails,name:"Synthetic"},select:{id:true}})
-      const owners = { in: owned.map(u=>u.id) }
-      await db.$transaction(async tx => {
-        await tx.verification.deleteMany({where:{value:owners}})
-        await tx.session.deleteMany({where:{userId:owners}})
-        await tx.invitation.deleteMany({where:{issuerId:owners,email:emails}})
-        await tx.auditLog.deleteMany({where:{actorId:owners,action:{in:[
-          "staff.bootstrap","staff.redeem","staff.invite","staff.login","staff.activation",
-        ]}}})
-        await tx.account.deleteMany({where:{userId:owners,providerId:"credential"}})
-        await tx.staff.deleteMany({where:{userId:owners}})
-        await tx.user.deleteMany({where:{id:owners,email:emails,name:"Synthetic"}})
-      }, {timeout:30000,maxWait:15000})
-      return await emptyAuth(db)
-    } catch (err) {
-      if (attempt===3) throw err
-      await new Promise(resolve=>setTimeout(resolve,attempt*1000))
-    } finally { await db.$disconnect() }
-  }
-  return false
 }

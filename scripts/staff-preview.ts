@@ -1,7 +1,7 @@
 import { requireDisposableDatabase } from "./test-target-policy"
 import { spawn } from "node:child_process"
 import { randomBytes } from "node:crypto"
-import { cpSync, mkdirSync, mkdtempSync, writeFileSync } from "node:fs"
+import { cpSync, mkdirSync, mkdtempSync, readFileSync, writeFileSync } from "node:fs"
 import { getDatabase } from "../lib/database/client"
 import { createStaffAuth, localOrigin } from "../lib/auth/auth"
 import { inviteStaff } from "../lib/auth/staff"
@@ -12,10 +12,12 @@ const minimal = () => Object.fromEntries(Object.entries(process.env).filter(([k]
 export function isolate() {
   mkdirSync(".tools",{recursive:true})
   const dir=mkdtempSync(".tools/staff-next-")
-  for(const path of ["pages/staff","pages/api/staff-auth","components/staff","lib/auth","lib/database",
-    "lib/generated/prisma","pages/_document.tsx","styles/globals.css","tsconfig.json","package.json","postcss.config.mjs"]) {
+  for(const path of ["pages/staff","components/staff","lib/auth/permissions.ts","pages/_document.tsx","styles/globals.css","tsconfig.json","package.json","postcss.config.mjs"]) {
+    if (path.includes("/")) mkdirSync(dir+"/"+path.slice(0,path.lastIndexOf("/")),{recursive:true})
     cpSync(path,dir+"/"+path,{recursive:true})
   }
+  const page=dir+"/pages/staff/[[...screen]].tsx"
+  writeFileSync(page,readFileSync(page,"utf8").replaceAll("localhost:3000","localhost:3317"))
   writeFileSync(dir+"/pages/_app.tsx",`import "../styles/globals.css"
 import type {AppProps} from "next/app"
 export default function App({Component,pageProps}:AppProps){return <Component {...pageProps}/>}`)
@@ -24,25 +26,29 @@ export default function App({Component,pageProps}:AppProps){return <Component {.
 }
 
 export async function runPreview(users:{email:string;password:string;id:string}[],headers:Headers,
-  address:(suffix:string)=>string,check:(label:string,value:unknown)=>void) {
+  address:(suffix:string)=>string,check:(label:string,value:unknown)=>void,attach:(port:number)=>void) {
   requireDisposableDatabase()
   const db=getDatabase()
   const dir=isolate()
   const app=spawn(process.execPath,["-e",`
-    const next=require("next")({dev:true,dir:process.argv[1],hostname:"localhost",port:3000})
-    next.prepare().then(()=>require("http").createServer(next.getRequestHandler())
-      .listen(3000,"127.0.0.1",()=>process.send("ready")))
+    const next=require("next")({dev:true,dir:process.argv[1],hostname:"localhost",port:3317})
+    next.prepare().then(()=>{
+      const server=require("http").createServer(next.getRequestHandler())
+      server.listen(0,"127.0.0.1",()=>process.send(server.address().port))
+    })
   `,dir],{windowsHide:true,stdio:["ignore","ignore","pipe","ipc"],timeout:480000,
-    env:{...minimal(),NEXT_TELEMETRY_DISABLED:"1",NODE_ENV:"development",
-      DATABASE_URL:process.env.DATABASE_URL,DIRECT_URL:process.env.DIRECT_URL,
-      BETTER_AUTH_URL:process.env.BETTER_AUTH_URL,BETTER_AUTH_SECRET:process.env.BETTER_AUTH_SECRET}})
+    env:{...minimal(),NEXT_TELEMETRY_DISABLED:"1",NODE_ENV:"development"}})
   app.stderr?.on("data",chunk=>{
     const category=String(chunk).match(/MODULE_NOT_FOUND|ERR_REQUIRE_ESM|TypeError|SyntaxError|ReferenceError|PrismaClientInitializationError|Cannot find module|server-only|ECONNREFUSED|P[12]\d{3}/)
     if(category) console.log("Server diagnostic",category[0])
   })
   try {
     await new Promise<void>((resolve,reject)=>{
-      app.once("message",()=>resolve())
+      app.once("message",port=>{
+        if(typeof port!=="number" || port===3000 || port===3317) return reject(Error("Invalid preview port"))
+        attach(port)
+        resolve()
+      })
       app.once("error",reject)
       app.once("exit",()=>reject(Error("Next stopped")))
     })

@@ -24,15 +24,15 @@ A session created at 09:00 cannot authorize after 10:00. The browser warns at 09
 | Script | Disposition |
 |---|---|
 | test-staff-auth.ts | In-process fake Prisma, generated fixture secret, ephemeral loopback HTTP. Permitted in isolation. |
-| development-auth-target.ts | verifyTarget reads database metadata only. emptyAuth is a historical gate, never proof of test ownership. cleanFixtures now fails closed before any client is created. |
+| development-auth-target.ts | verifyTarget reads database metadata only. Fixture checks and cleanup moved to test-fixtures.ts. |
 | test-auth-integration.ts | All variants guarded before preflight or fixture setup, including cleanup-probe, provisioning and frontend. |
 | provisioning-cases.ts, staff-preview.ts | Independent guards before bootstrap, issuance, test server launch or password reset. |
 | staff-browser.py | Private subprocess of the guarded harness. Never point it at a running shop server. It assumes localhost and requires private synthetic stdin. |
-| test-database-integrity.ts | Writes inside rollback transactions still count as writes. Blocked before loading connection settings. |
+| test-database-integrity.ts | Writes inside rollback transactions still count as writes. Requires the complete testing preflight. |
 | test-database-connection.ts | Connectivity diagnostic only, not needed here. |
 | bootstrap-admin.ts, initial-admin.ts | Operator tools, never tests for the populated database. No execution. |
 
-All current database factories accept only the owner's development endpoint. scripts/test-target-policy.ts therefore denies every database fixture run. There is no bypass flag. Before enabling any suite, provision an independently identified disposable database with no copied staff or business records, separate credentials and server port, and positive target checks on every connection including cleanup. Never authorize by email suffix or emptiness. The dormant cleaner uses generated addresses and synthetic names, which alone cannot prove row ownership. Replace this with an immutable per-run ID manifest for users, sessions, accounts, staff, verification, invitations and audit rows, verify exact parentage and counts inside a transaction and abort on disagreement. Never truncate or clear whole tables. Validate interrupted-run recovery on the disposable database only.
+Phase 5A now pins a separate testing endpoint pair, checks every application table and limits fixture cleanup to the current run. The testing baseline is recorded. Require fresh [verification](TESTING_ENVIRONMENT.md) before every suite. [Current safeguards](TESTING_SAFEGUARDS.md) supersede previous test commands.
 
 ## Evidence for this phase
 

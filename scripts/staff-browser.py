@@ -1,14 +1,16 @@
 """Synthetic Chrome tests. Never print browser exceptions, URLs or inputs."""
-import json, sys
+import json, sys, time
 from playwright.sync_api import sync_playwright
 
-base = "http://localhost:3000/staff/"
+base = "http://localhost:3317/staff/"
 stage = 0
 
 def test(browser, data):
     global stage
+    if not all(u["email"].endswith("@example.invalid") for u in data["users"]):
+        raise ValueError()
     context = browser.new_context()
-    context.route("**/*", lambda r: r.continue_() if r.request.url.startswith("http://localhost:3000/") else r.abort())
+    context.route("**/*", lambda r: r.continue_() if r.request.url.startswith("http://localhost:3317/") else r.abort())
     context.on("response",lambda r: print("API status",r.status,flush=True) if "/api/staff-auth/" in r.url else None)
     page = context.new_page()
     page.set_default_timeout(45000)
@@ -85,6 +87,7 @@ def test(browser, data):
     assert go("dashboard/attendance.today")==403
     assert go("dashboard/refunds.issue")==403
     page.get_by_text("Access denied",exact=True).wait_for()
+    last_login = time.monotonic()
     stage=5
     pw=data["new"]
     for i,item in enumerate(data["invites"]):
@@ -116,6 +119,8 @@ def test(browser, data):
     page.get_by_text("Password updated",exact=False).wait_for()
     go("dashboard")
     page.wait_for_url(base+"login")
+    # Setup and browser traffic share the five-sign-in window on loopback.
+    time.sleep(max(0, 62 - (time.monotonic() - last_login)))
     form(e["email"],pw)
     page.wait_for_url(base+"dashboard")
     page.get_by_text("Employee",exact=True).wait_for()

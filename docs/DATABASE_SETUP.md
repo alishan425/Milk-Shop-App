@@ -1,7 +1,6 @@
-# Phase 3A — Node 24 and Prisma 7
+# Database setup · Phase 5A
 
-Firebase still serves the application. The PostgreSQL infrastructure has no business models,
-authentication code, migrations or public test route. Never apply the empty schema to a database.
+Firebase still serves the legacy application. Development PostgreSQL has a real administrator and the initial migration. Never bootstrap again, reset or run fixtures there. See [testing setup](TESTING_ENVIRONMENT.md) and [safeguards](TESTING_SAFEGUARDS.md). Production stays separate. The ordinary Prisma configuration points to development, never use it to baseline testing.
 
 ## Windows and VS Code
 
